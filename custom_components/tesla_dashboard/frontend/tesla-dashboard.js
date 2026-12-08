@@ -1462,11 +1462,12 @@ class TeslaDashboardCard extends HTMLElement {
       this._count = vehicles.length;
       this._vehicle = pickVehicle(vehicles, this._config.vehicle) || null;
       // style: "photo" (the user's own pictures), "studio" (Tesla's
-      // configurator pictures) or "drawing"; by default photo when the
-      // user's folder has this car, studio otherwise.
-      const style = this._config.style;
+      // configurator pictures) or "drawing"; "auto" (the default) means photo
+      // when the user's folder has this car, studio otherwise. The card config
+      // wins over the choice made in the integration options of the car.
+      const style = this._config.style || (this._vehicle && this._vehicle.style) || "auto";
       this._mode = style === "drawing" ? "drawing" : "studio";
-      if (this._vehicle && (style === "photo" || !style)) {
+      if (this._vehicle && (style === "photo" || style === "auto")) {
         const base = this._imageBase();
         const car = this._carFolder();
         if (await imageExists(`${base}/${car}/baseWide.jpg`)) this._mode = "photo";
@@ -1487,7 +1488,7 @@ class TeslaDashboardCard extends HTMLElement {
 
   _carFolder() {
     const v = this._vehicle;
-    return this._config.car_images || carFolder(v.body, v.color);
+    return this._config.car_images || v.image_folder || carFolder(v.body, v.color);
   }
 
   _fmt(role) {

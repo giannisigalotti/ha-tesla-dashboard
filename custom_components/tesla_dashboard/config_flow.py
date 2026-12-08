@@ -16,6 +16,7 @@ from homeassistant.helpers.selector import (
     SelectSelector,
     SelectSelectorConfig,
     SelectSelectorMode,
+    TextSelector,
 )
 import voluptuous as vol
 
@@ -24,18 +25,24 @@ from .const import (
     CONF_BODY,
     CONF_COLOR,
     CONF_IDENTIFIER,
+    CONF_IMAGE_FOLDER,
     CONF_SOURCE,
+    CONF_STYLE,
     CONF_VEHICLE,
     DEFAULT_COLOR,
+    DEFAULT_STYLE,
     DOMAIN,
     SOURCE_NAMES,
+    STYLES,
 )
 from .discovery import Vehicle, async_find_vehicles
 from .roles import BODIES, guess_body
 
 
-def appearance_schema(body: str, color: str) -> vol.Schema:
-    """Form fields for the drawing of the car."""
+def appearance_schema(
+    body: str, color: str, style: str = DEFAULT_STYLE, image_folder: str = ""
+) -> vol.Schema:
+    """Form fields for the look of the car."""
     return vol.Schema(
         {
             vol.Required(CONF_BODY, default=body): SelectSelector(
@@ -52,8 +59,31 @@ def appearance_schema(body: str, color: str) -> vol.Schema:
                     mode=SelectSelectorMode.DROPDOWN,
                 )
             ),
+            vol.Required(CONF_STYLE, default=style): SelectSelector(
+                SelectSelectorConfig(
+                    options=list(STYLES),
+                    translation_key=CONF_STYLE,
+                    mode=SelectSelectorMode.LIST,
+                )
+            ),
+            vol.Optional(
+                CONF_IMAGE_FOLDER, description={"suggested_value": image_folder}
+            ): TextSelector(),
         }
     )
+
+
+def appearance_options(user_input: dict[str, Any]) -> dict[str, Any]:
+    """Options of an entry from the appearance form."""
+    options = {
+        CONF_BODY: user_input[CONF_BODY],
+        CONF_COLOR: user_input[CONF_COLOR],
+        CONF_STYLE: user_input.get(CONF_STYLE, DEFAULT_STYLE),
+    }
+    folder = str(user_input.get(CONF_IMAGE_FOLDER) or "").strip().strip("/")
+    if folder:
+        options[CONF_IMAGE_FOLDER] = folder
+    return options
 
 
 class TeslaDashboardConfigFlow(ConfigFlow, domain=DOMAIN):
@@ -111,7 +141,7 @@ class TeslaDashboardConfigFlow(ConfigFlow, domain=DOMAIN):
     async def async_step_appearance(
         self, user_input: dict[str, Any] | None = None
     ) -> ConfigFlowResult:
-        """Choose the drawing and the colour of the car."""
+        """Choose the look of the car."""
         assert self._vehicle is not None
         if user_input is not None:
             return self.async_create_entry(
@@ -120,10 +150,7 @@ class TeslaDashboardConfigFlow(ConfigFlow, domain=DOMAIN):
                     CONF_SOURCE: self._vehicle.source,
                     CONF_IDENTIFIER: self._vehicle.identifier,
                 },
-                options={
-                    CONF_BODY: user_input[CONF_BODY],
-                    CONF_COLOR: user_input[CONF_COLOR],
-                },
+                options=appearance_options(user_input),
             )
         return self.async_show_form(
             step_id="appearance",
@@ -141,19 +168,21 @@ class TeslaDashboardConfigFlow(ConfigFlow, domain=DOMAIN):
 
 
 class TeslaDashboardOptionsFlow(OptionsFlow):
-    """Change the drawing and the colour of a car."""
+    """Change the look of a car: drawing, colour, style, picture folder."""
 
     async def async_step_init(
         self, user_input: dict[str, Any] | None = None
     ) -> ConfigFlowResult:
         """Show the appearance form."""
         if user_input is not None:
-            return self.async_create_entry(data=user_input)
+            return self.async_create_entry(data=appearance_options(user_input))
         options = self.config_entry.options
         return self.async_show_form(
             step_id="init",
             data_schema=appearance_schema(
                 options.get(CONF_BODY, BODIES[0]),
                 options.get(CONF_COLOR, DEFAULT_COLOR),
+                options.get(CONF_STYLE, DEFAULT_STYLE),
+                options.get(CONF_IMAGE_FOLDER, ""),
             ),
         )

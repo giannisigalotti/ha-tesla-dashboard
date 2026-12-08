@@ -8,7 +8,16 @@ from homeassistant.components import websocket_api
 from homeassistant.config_entries import ConfigEntryState
 from homeassistant.core import HomeAssistant, callback
 
-from .const import CONF_BODY, CONF_COLOR, CONF_IDENTIFIER, CONF_SOURCE, DOMAIN
+from .const import (
+    CONF_BODY,
+    CONF_COLOR,
+    CONF_IDENTIFIER,
+    CONF_IMAGE_FOLDER,
+    CONF_SOURCE,
+    CONF_STYLE,
+    DEFAULT_STYLE,
+    DOMAIN,
+)
 from .discovery import async_get_vehicle
 
 WS_VEHICLES = f"{DOMAIN}/vehicles"
@@ -37,6 +46,8 @@ def vehicles_payload(hass: HomeAssistant) -> list[dict[str, Any]]:
                 "source": entry.data[CONF_SOURCE],
                 "body": entry.options.get(CONF_BODY),
                 "color": entry.options.get(CONF_COLOR),
+                "style": entry.options.get(CONF_STYLE, DEFAULT_STYLE),
+                "image_folder": entry.options.get(CONF_IMAGE_FOLDER),
                 "device_id": vehicle.device_id if vehicle else None,
                 "model": vehicle.model if vehicle else None,
                 "entities": vehicle.roles if vehicle else {},

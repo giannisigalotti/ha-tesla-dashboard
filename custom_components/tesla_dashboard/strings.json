@@ -10,10 +10,16 @@
       },
       "appearance": {
         "title": "{name}",
-        "description": "Drawing and colour of the car in the dashboard.",
+        "description": "How the car looks in the dashboard.",
         "data": {
           "body": "Drawing",
-          "color": "Colour"
+          "color": "Colour",
+          "style": "Style",
+          "image_folder": "Picture folder (photo style)"
+        },
+        "data_description": {
+          "style": "Auto: your own pictures when the folder has them, otherwise the car from Tesla's configurator.",
+          "image_folder": "Folder of the car inside /local/Tesla/images, for example models/3/red. Empty: models/<3|y>/<colour>."
         }
       }
     },
@@ -28,8 +34,15 @@
         "title": "Tesla Dashboard",
         "data": {
           "body": "Drawing",
-          "color": "Colour"
-        }
+          "color": "Colour",
+          "style": "Style",
+          "image_folder": "Picture folder (photo style)"
+        },
+        "data_description": {
+          "style": "Auto: your own pictures when the folder has them, otherwise the car from Tesla's configurator.",
+          "image_folder": "Folder of the car inside /local/Tesla/images, for example models/3/red. Empty: models/<3|y>/<colour>."
+        },
+        "description": "How the car looks in the dashboard."
       }
     }
   },
@@ -48,6 +61,14 @@
         "grey": "Grey",
         "blue": "Blue",
         "red": "Red"
+      }
+    },
+    "style": {
+      "options": {
+        "auto": "Automatic",
+        "photo": "Photo (your pictures)",
+        "studio": "Studio (Tesla configurator)",
+        "drawing": "Drawing"
       }
     }
   },

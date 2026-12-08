@@ -5,6 +5,7 @@ from __future__ import annotations
 from homeassistant import config_entries
 from homeassistant.core import HomeAssistant
 from homeassistant.data_entry_flow import FlowResultType
+import voluptuous as vol
 
 from custom_components.tesla_dashboard.const import DOMAIN
 
@@ -37,8 +38,12 @@ async def test_full_flow(hass: HomeAssistant, sources: Sources) -> None:
         result["flow_id"], {"vehicle": sources.fleet_device.id}
     )
     assert result["step_id"] == "appearance"
-    defaults = {str(k): k.default() for k in result["data_schema"].schema}
-    assert defaults == {"body": "model_3", "color": "white"}
+    defaults = {
+        str(k): k.default()
+        for k in result["data_schema"].schema
+        if k.default is not vol.UNDEFINED
+    }
+    assert defaults == {"body": "model_3", "color": "white", "style": "auto"}
 
     result = await hass.config_entries.flow.async_configure(
         result["flow_id"], {"body": "model_3", "color": "red"}
@@ -46,7 +51,7 @@ async def test_full_flow(hass: HomeAssistant, sources: Sources) -> None:
     assert result["type"] is FlowResultType.CREATE_ENTRY
     assert result["title"] == "Test Model 3"
     assert result["data"] == {"source": "tesla_fleet", "identifier": FLEET_VIN}
-    assert result["options"] == {"body": "model_3", "color": "red"}
+    assert result["options"] == {"body": "model_3", "color": "red", "style": "auto"}
     assert result["result"].unique_id == f"tesla_fleet:{FLEET_VIN}"
 
     # The configured car is no longer offered.
@@ -65,7 +70,11 @@ async def test_tesla_custom_car(hass: HomeAssistant, sources: Sources) -> None:
     result = await hass.config_entries.flow.async_configure(
         result["flow_id"], {"vehicle": sources.custom_device.id}
     )
-    defaults = {str(k): k.default() for k in result["data_schema"].schema}
+    defaults = {
+        str(k): k.default()
+        for k in result["data_schema"].schema
+        if k.default is not vol.UNDEFINED
+    }
     assert defaults["body"] == "model_y"
     result = await hass.config_entries.flow.async_configure(
         result["flow_id"], {"body": "model_y", "color": "blue"}
@@ -92,9 +101,31 @@ async def test_options_flow(hass: HomeAssistant, sources: Sources) -> None:
     result = await hass.config_entries.options.async_init(entry.entry_id)
     assert result["type"] is FlowResultType.FORM
     result = await hass.config_entries.options.async_configure(
-        result["flow_id"], {"body": "model_y", "color": "black"}
+        result["flow_id"],
+        {
+            "body": "model_y",
+            "color": "black",
+            "style": "photo",
+            "image_folder": " /models/3/red/ ",
+        },
     )
     assert result["type"] is FlowResultType.CREATE_ENTRY
     await hass.async_block_till_done()
-    assert entry.options == {"body": "model_y", "color": "black"}
+    assert entry.options == {
+        "body": "model_y",
+        "color": "black",
+        "style": "photo",
+        "image_folder": "models/3/red",
+    }
     assert entry.state is config_entries.ConfigEntryState.LOADED
+
+    # The form shows the current choice; an empty folder removes it.
+    result = await hass.config_entries.options.async_init(entry.entry_id)
+    schema = {str(k): k for k in result["data_schema"].schema}
+    assert schema["style"].default() == "photo"
+    assert schema["image_folder"].description == {"suggested_value": "models/3/red"}
+    result = await hass.config_entries.options.async_configure(
+        result["flow_id"], {"body": "model_y", "color": "black", "style": "studio"}
+    )
+    await hass.async_block_till_done()
+    assert entry.options == {"body": "model_y", "color": "black", "style": "studio"}
