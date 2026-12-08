@@ -1384,6 +1384,24 @@ const EDITOR_TEXT = {
   },
 };
 
+/** Form field that picks how the car is drawn. */
+function styleField(T, option) {
+  return {
+    name: "style",
+    selector: {
+      select: {
+        mode: "dropdown",
+        options: [
+          option("default", T.asOptions),
+          option("auto", T.auto),
+          option("studio", T.studio),
+          option("drawing", T.drawing),
+        ],
+      },
+    },
+  };
+}
+
 /** The entity of every button: from the commands source, else the data source. */
 export function buttonEntities(vehicle, commands) {
   const other = commands && (vehicle.sources || []).find((s) => s.source === commands);
@@ -1441,20 +1459,7 @@ class TeslaDashboardCardEditor extends HTMLElement {
         selector: { select: { mode: "dropdown", options: (this._vehicles || []).map((x) => option(x.entry_id, x.name)) } },
       },
       { name: "name", selector: { text: {} } },
-      {
-        name: "style",
-        selector: {
-          select: {
-            mode: "dropdown",
-            options: [
-              option("default", T.asOptions),
-              option("auto", T.auto),
-              option("studio", T.studio),
-              option("drawing", T.drawing),
-            ],
-          },
-        },
-      },
+      styleField(T, option),
       {
         name: "view",
         selector: {
@@ -1584,7 +1589,10 @@ export function vehicleSections(vehicles, L, config = {}) {
   const sections = [];
   for (const v of vehicles) {
     for (const group of groups) {
-      const cards = sectionCards(v, group, L, config.commands ? { commands: config.commands } : {});
+      const extra = {};
+      if (config.commands) extra.commands = config.commands;
+      if (config.style && config.style !== "default") extra.style = config.style;
+      const cards = sectionCards(v, group, L, extra);
       if (!cards.length) continue;
       sections.push({ type: "grid", ...(span >= 1 && span <= 4 ? { column_span: span } : {}), cards });
     }
@@ -1655,6 +1663,7 @@ class TeslaViewEditor extends HTMLElement {
     this._form.data = {
       ...cfg,
       vehicles: cfg.vehicles || [],
+      style: cfg.style || "default",
       parts: nested ? DEFAULT_PARTS : cfg.parts || DEFAULT_PARTS,
       columns: String(cfg.columns || "auto"),
       commands: cfg.commands || "default",
@@ -1667,6 +1676,7 @@ class TeslaViewEditor extends HTMLElement {
           select: { multiple: true, mode: "list", options: this._vehicles.map((x) => option(x.entry_id, x.name)) },
         },
       },
+      styleField(T, option),
       ...(nested
         ? []
         : [
@@ -1721,6 +1731,7 @@ class TeslaViewEditor extends HTMLElement {
 
   _changed(value) {
     const cfg = { ...value };
+    if (cfg.style === "default") delete cfg.style;
     if (cfg.columns === "auto") delete cfg.columns;
     else cfg.columns = Number(cfg.columns);
     if (cfg.commands === "default") delete cfg.commands;
@@ -1778,6 +1789,7 @@ class TeslaSectionStrategy extends HTMLElement {
     const parts = Array.isArray(cfg.parts) && cfg.parts.length ? cfg.parts : DEFAULT_PARTS;
     const extra = {};
     if (cfg.commands) extra.commands = cfg.commands;
+    if (cfg.style && cfg.style !== "default") extra.style = cfg.style;
     if (cfg.buttons && Object.keys(cfg.buttons).length) extra.buttons = cfg.buttons;
     return { type: "grid", cards: sectionCards(v, parts, L, extra) };
   }
@@ -1786,7 +1798,7 @@ class TeslaSectionStrategy extends HTMLElement {
 /** Editor of that section: the car, what to show and in which order, and where the commands come from. */
 class TeslaSectionEditor extends TeslaDashboardCardEditor {
   _leadData(cfg) {
-    return { parts: cfg.parts || DEFAULT_PARTS };
+    return { parts: cfg.parts || DEFAULT_PARTS, style: cfg.style || "default" };
   }
 
   _leadFields(T, option) {
@@ -1795,6 +1807,7 @@ class TeslaSectionEditor extends TeslaDashboardCardEditor {
         name: "vehicle",
         selector: { select: { mode: "dropdown", options: (this._vehicles || []).map((x) => option(x.entry_id, x.name)) } },
       },
+      styleField(T, option),
       {
         name: "parts",
         selector: {
