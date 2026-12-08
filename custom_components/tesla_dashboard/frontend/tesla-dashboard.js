@@ -233,7 +233,12 @@ export const MODELS = {
     deck: { from: 4150, corner: 4600, above: 640, angle: 50 },
     port: [4545, 905],
     doors: [1290, 2470, 3330],
-    windows: [1880, 3800],
+    // Side windows [front edge at the belt, front edge at the top, back edge at
+    // the belt, back edge at the top]: front door, rear door, rear quarter.
+    glass: { front: [1330, 2130, 2440, 2400], rear: [2520, 2490, 3570, 3380], quarter: [3650, 3570, 3860, 3780] },
+    roofEnd: 3420,
+    // Seats: x of the hip of the front and rear seat, height of the headrests.
+    seats: [2150, 3230, 1230],
     // Headlight: inner and outer end on the front, back end on the wing.
     lamp: [420, 610, 640],
     // Lower intake: half width, bottom and top.
@@ -258,7 +263,9 @@ export const MODELS = {
     deck: { from: 3350, corner: 4560, above: 600, angle: 72 },
     port: [4590, 985],
     doors: [1330, 2500, 3390],
-    windows: [1900, 4230],
+    glass: { front: [1380, 2230, 2520, 2480], rear: [2590, 2560, 3620, 3430], quarter: [3700, 3640, 4260, 4020] },
+    roofEnd: 3950,
+    seats: [2200, 3300, 1270],
     lamp: [440, 640, 660],
     intake: [600, 380, 440],
     rim: 0.7,
@@ -527,15 +534,15 @@ function shade(base, n, view, material) {
   const sky = 0.5 + 0.5 * n[2];
   const spec = Math.max(0, dot(r, KEY_LIGHT)) ** 60;
   if (material === "glass") {
-    const k = 0.04 + 0.5 * (1 - ndv) ** 3;
-    return base.map((c) => c * (0.5 + 0.5 * sky) + env * k * 0.3 + spec * 0.12);
+    const k = 0.06 + 0.55 * (1 - ndv) ** 3;
+    return base.map((c, i) => c * (0.5 + 0.5 * sky) + env * k * (i === 2 ? 0.5 : 0.4) + spec * 0.2);
   }
   if (material === "matte") return base.map((c) => c * (0.25 + 0.5 * diffuse + 0.25 * sky));
   const fres = 0.05 + 0.5 * (1 - ndv) ** 4;
   return base.map((c) => c * (0.16 + 0.58 * diffuse + 0.26 * sky) * (1 - fres) + env * fres + spec * 0.55);
 }
 
-const GLASS = toLinear("#0a0c0f");
+const GLASS = toLinear("#10161d");
 const DARK = "#07080a";
 
 /** One drawn car, cached: { svg (without state classes), spots }. */
@@ -578,7 +585,11 @@ function carDrawing(body, color, view) {
     // Windscreen, roof and rear window are glass, and so are the A pillars;
     // further back the sides of the glass house are paint (roof rails and
     // C pillars), with the side windows drawn on them.
-    const glass = j >= SHOULDER && c[0] > m.cowl && c[0] < m.glassEnd && (j >= CROWN || c[0] < m.windows[0]);
+    // A thin band of paint separates the glass roof from the rear window, which
+    // is narrower than the roof: the C pillars are paint.
+    const band = c[0] > m.roofEnd && c[0] < m.roofEnd + 170;
+    const glass =
+      j >= SHOULDER && c[0] > m.cowl && c[0] < m.glassEnd && !band && (c[0] < m.glass.front[1] - 60 || j >= CROWN + (c[0] > m.roofEnd ? 1 : 0));
     const n = outerNormal(m, pts);
     const lid = inFrunk(c, j) ? "f" : inDeck(c, j) ? "t" : "";
     const material = glass ? "glass" : "paint";
@@ -645,7 +656,7 @@ function carDrawing(body, color, view) {
         const mid = [x0 + 40 * 0.5, side * (y0 + 105), z0];
         if (dot(n, sub(c, mid)) < 0) n = mul(n, -1);
         if (!visible(n, c)) continue;
-        items.push({ depth: raw(c)[2], pts: pts.map(raw), fill: toHex(shade(r === 0 ? toLinear("#202226") : paint, n, viewDir(c), "paint")) });
+        items.push({ depth: raw(c)[2] - 400, pts: pts.map(raw), fill: toHex(shade(r === 0 ? toLinear("#202226") : paint, n, viewDir(c), "paint")) });
       }
     }
   }
@@ -724,27 +735,42 @@ function carDrawing(body, color, view) {
     decal([["s", hx, hz + 14], ["s", hx + 170, hz + 14], ["s", hx + 170, hz - 10], ["s", hx, hz - 10]], { fill: "rgba(0,0,0,.22)" });
   }
 
-  // Side windows: a black frame (B pillar, trim) and the glass in it, from the
-  // front door to the point of the rear quarter window.
-  const lo = SHOULDER + 0.1;
-  const hi = CROWN - 0.28;
-  const tip = m.windows[1];
-  const dlo = (front, back, inset, rear = true) => {
-    const a = lo + inset * 1.2;
-    const b = hi - inset;
-    const pts = sample(front, back, 10, (x) => ["j", x, a]);
-    if (rear) {
-      const top = back - 330;
-      pts.push(...sample(0, 1, 8, (t) => ["j", back - (back - top) * t, a + (b - a) * (1 - (1 - t) ** 2)]).slice(1));
-      pts.push(...sample(top, front, 10, (x) => ["j", x, b]).slice(1));
-    } else pts.push(...sample(back, front, 10, (x) => ["j", x, b]));
-    return pts;
+  // Side windows: a dark frame (pillars, trim), through the glass the far
+  // windows and the seats, and over them the reflections of the sky.
+  const winShape = ([f0, f1, b0, b1], jb, jt) => {
+    const out = sample(f0, b0, 8, (x) => ["j", x, jb]);
+    out.push(...sample(0, 1, 10, (t) => ["j", b0 + (b1 - b0) * t, jb + (jt - jb) * t]).slice(1));
+    out.push(...sample(b1, f1, 10, (x) => ["j", x, jt]).slice(1));
+    out.push(...sample(0, 1, 8, (t) => ["j", f1 + (f0 - f1) * t, jt + (jb - jt) * t]).slice(1, -1));
+    return out;
   };
-  decal(dlo(m.doors[0] + 20, tip, 0), { fill: "#0b0c0e", mirror: true, lift: 160 });
-  const glassPane = { fill: "url(#td3-glass)", stroke: "rgba(255,255,255,.08)", width: 0.8, mirror: true, lift: 200 };
-  decal(dlo(m.doors[0] + 50, m.doors[1] - 45, 0.1, false), glassPane);
-  decal(dlo(m.doors[1] + 50, m.doors[2] - 10, 0.1, false), glassPane);
-  decal(dlo(m.doors[2] + 25, tip - 45, 0.1), glassPane);
+  const gl = m.glass;
+  const frameShape = winShape([gl.front[0] - 30, gl.front[1] - 80, gl.quarter[2] + 30, gl.quarter[3] + 10], SHOULDER + 0.02, CROWN - 0.2);
+  const world = (shape, side) => shape.map((q) => (side === 1 ? mirrorY(surfacePoint(m, q)) : surfacePoint(m, q)));
+  const seatShape = (hx, zt) => [[hx - 110, zt - 640], [hx + 170, zt - 640], [hx + 185, zt - 260], [hx + 140, zt - 210], [hx + 150, zt - 20], [hx + 50, zt], [hx + 20, zt - 170], [hx - 45, zt - 240]];
+  const [seatF, seatR, seatTop] = m.seats;
+  for (const side of [-1, 1]) {
+    const frame = world(frameShape, side);
+    const fc = center(frame);
+    if (!visible(outerNormal(m, frame), fc)) continue;
+    const panes = [gl.front, gl.rear, gl.quarter].map((w) => winShape(w, SHOULDER + 0.25, CROWN - 0.38));
+    const near = panes.map((shape) => world(shape, side));
+    const far = panes.map((shape) => world(shape, -side));
+    const sideOf = (pts, y) => pts.map(([x, z]) => [x, y, z]);
+    const seats = [];
+    for (const [hx, y] of [[seatF, 370], [seatR, 340]]) for (const sy of [-side * y, side * y]) seats.push(sideOf(seatShape(hx, seatTop), sy));
+    const parts = [
+      ...far.map((pts) => ({ pts: pts.map(raw), fill: "url(#td3-sky)" })),
+      ...seats.map((pts, k) => ({ pts: pts.map(raw), fill: k % 2 ? "#202328" : "#17191d", stroke: "rgba(255,255,255,.07)" })),
+    ];
+    // Big flat shapes sort by their nearest point, so no panel of the body ends up over them.
+    const nearest = (pts) => Math.min(...pts.map((q) => raw(q)[2]));
+    items.push({ depth: nearest(frame) - 40, pts: frame.map(raw), fill: "#0d0f12", decal: true });
+    items.push({ depth: nearest(frame) - 50, group: { clip: near.map((pts) => pts.map(raw)), parts }, decal: true });
+    for (const pts of near) items.push({ depth: nearest(pts) - 60, pts: pts.map(raw), fill: "url(#td3-glass)", stroke: "rgba(255,255,255,.1)", width: 0.8, decal: true });
+  }
+  // The seam between the glass roof and the rear window.
+  line(sample(CROWN, J - 1, 10, (jj) => ["j", m.roofEnd, jj]), { stroke: "rgba(0,0,0,.5)", width: 1.4, mirror: true, top: true });
 
   // Frunk and trunk seams (they go away when the lid opens).
   const lidSeam = { ...seam, top: true };
@@ -923,9 +949,17 @@ function carDrawing(body, color, view) {
     });
     return out + (close ? "z" : "");
   };
+  const clipId = `td3-${m.key}-${view}`;
+  let gid = 0;
   const draw = (it) => {
     const cls = it.cls ? ` class="${it.cls}"` : "";
     if (it.dot) return `<circle${cls} cx="${X(it.dot)}" cy="${Y(it.dot)}" r="${Math.max(1.5, size(it.r, it.at))}"/>`;
+    if (it.group) {
+      const id = `${clipId}-g${gid++}`;
+      const clip = it.group.clip.map((p) => d(p)).join("");
+      const inner = it.group.parts.map((p) => `<path d="${d(p.pts)}" fill="${p.fill}"${p.stroke ? ` stroke="${p.stroke}" stroke-width=".8"` : ""}/>`).join("");
+      return `<clipPath id="${id}"><path d="${clip}"/></clipPath><g clip-path="url(#${id})">${inner}</g>`;
+    }
     if (it.parts) return `<path${cls} d="${it.parts.map((p) => d(p)).join("")}" fill="${it.fill}"/>`;
     if (it.line)
       return `<path${cls} d="${d(it.pts, false)}" fill="none" stroke="${it.stroke}" stroke-width="${it.width}" stroke-linecap="round"/>`;
@@ -940,7 +974,6 @@ function carDrawing(body, color, view) {
     }, 0)) / 2;
   const kept = items.filter((it) => it.decal || it.line || !it.pts || area(it.pts) > 0.8);
   kept.sort((a, b) => b.depth - a.depth);
-  const clipId = `td3-${m.key}-${view}`;
   const wheelSvg = (near) =>
     wheels
       .filter((w) => w.near === near)
@@ -997,7 +1030,8 @@ export function drawnCar(body, color, view, state = {}) {
     html:
       `<svg class="${cls}" viewBox="0 0 800 400" xmlns="http://www.w3.org/2000/svg" role="img">` +
       `<defs><filter id="td3-blur" x="-20%" y="-50%" width="140%" height="200%"><feGaussianBlur stdDeviation="11"/></filter>` +
-      `<linearGradient id="td3-glass" x1="0" y1="0" x2=".25" y2="1"><stop offset="0" stop-color="#6c737c"/><stop offset=".45" stop-color="#363b42"/><stop offset="1" stop-color="#16181b"/></linearGradient></defs>` +
+      `<linearGradient id="td3-glass" x1="0" y1="0" x2=".3" y2="1"><stop offset="0" stop-color="#cfdbe8" stop-opacity=".62"/><stop offset=".4" stop-color="#8fa0b2" stop-opacity=".25"/><stop offset=".7" stop-color="#4a5560" stop-opacity=".1"/><stop offset="1" stop-color="#10141a" stop-opacity=".3"/></linearGradient>` +
+      `<linearGradient id="td3-sky" x1="0" y1="0" x2="0" y2="1"><stop offset="0" stop-color="#b7c3d0"/><stop offset=".55" stop-color="#6b7683"/><stop offset="1" stop-color="#2d333a"/></linearGradient></defs>` +
       svg +
       `</svg>`,
     spots,
