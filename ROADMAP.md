@@ -26,5 +26,5 @@ Usati anche quando l'immagine del configuratore Tesla non arriva.
 
 ## Pubblicazione
 
-- README in italiano e inglese.
-- Repository GitHub privato finché non è provato a casa, poi pubblico e HACS.
+- Screenshot nel README.
+- Inserimento nell'elenco predefinito di HACS (oggi si aggiunge come repository personalizzato).

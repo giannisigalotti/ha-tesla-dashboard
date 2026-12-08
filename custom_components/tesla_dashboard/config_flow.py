@@ -37,9 +37,7 @@ from .discovery import Vehicle, async_find_vehicles
 from .roles import BODIES, guess_body
 
 
-def appearance_schema(
-    body: str, color: str, style: str = DEFAULT_STYLE
-) -> vol.Schema:
+def appearance_schema(body: str, color: str, style: str = DEFAULT_STYLE) -> vol.Schema:
     """Form fields for the look of the car."""
     return vol.Schema(
         {
@@ -175,6 +173,8 @@ class TeslaDashboardOptionsFlow(OptionsFlow):
                 options.get(CONF_BODY, BODIES[0]),
                 options.get(CONF_COLOR, DEFAULT_COLOR),
                 # "photo" no longer exists: entries that had it get the default.
-                style if (style := options.get(CONF_STYLE)) in STYLES else DEFAULT_STYLE,
+                style
+                if (style := options.get(CONF_STYLE)) in STYLES
+                else DEFAULT_STYLE,
             ),
         )
