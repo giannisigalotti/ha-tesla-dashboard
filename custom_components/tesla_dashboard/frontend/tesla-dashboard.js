@@ -204,115 +204,128 @@ export function vehicleState(hass, entities) {
 
 // --- Drawings ----------------------------------------------------------------
 // Side views, facing left (the left side of the car, with the charge port).
-// Ground at y = 140 in a 400 x 150 box.
+// Proportions follow the real cars at 1 unit = 12.5 mm, ground at y = 140.
 
 const BODIES = {
   model_3: {
+    viewBox: "2 14 394 132",
     wheels: [
-      [95, 114],
-      [300, 114],
-    ],
-    tire: 25,
-    arch: 30,
-    bottom: 124,
-    viewBox: "6 34 388 112",
-    body:
-      "M66.7 124 L44 124 C36 124 32 118 32 112 L33 104 C34 99 38 97 46 96 " +
-      "C80 92 120 88 152 84 C172 72 190 61 210 55 C228 50 248 50 262 53 " +
-      "C295 60 325 72 346 80 C356 84 362 88 364 94 L366 112 " +
-      "C366 120 362 124 354 124 L328.3 124 A30 30 0 1 0 271.7 124 " +
-      "L123.3 124 A30 30 0 1 0 66.7 124 Z",
-    glass:
-      "M158 86 C176 72 194 62 212 57 C228 53 246 53 260 56 " +
-      "C284 61 306 70 322 79 L300 81 C260 83 210 85 158 86 Z",
-    pillars: ["M240 54 L240 85"],
-    seams: [
-      "M158 87 C157 98 158 110 163 121",
-      "M240 86 L240 121",
-      "M302 80 C305 92 304 104 298 112",
-    ],
-    handles: [
-      [198, 93],
-      [270, 91],
-    ],
-    doorFront: "M158 87 L240 86 L240 121 L163 121 C158 110 157 98 158 87 Z",
-    doorRear: "M240 86 L302 80 C305 92 304 104 298 112 L286 121 L240 121 Z",
-    hood: "M46 96 C80 92 120 88 152 84 L150 90 C118 93 80 97 48 101 Z",
-    hoodPivot: [152, 84],
-    hoodAngle: 14,
-    lid:
-      "M322 79 C334 76 340 77 346 80 C356 84 362 88 364 94 " +
-      "L358 95 C354 90 344 86 322 84 Z",
-    lidPivot: [322, 80],
-    lidAngle: -28,
-    port: [341, 86, 10, 7],
-    headlight: "M36 101 C42 98 52 96 62 96 L60 99 C52 99 44 100 37 103 Z",
-    taillight: "M352 86 C357 88 361 90 363 93 L362 96 C359 93 355 91 351 89 Z",
-    beltline: "M60 100 C140 90 250 84 352 86",
-  },
-  model_y: {
-    wheels: [
-      [95, 112],
-      [302, 112],
+      [79, 113],
+      [309, 113],
     ],
     tire: 27,
-    arch: 32,
-    bottom: 120,
-    viewBox: "6 22 388 124",
+    arch: 31,
+    bottom: 128,
     body:
-      "M64 120 L42 120 C34 120 30 114 30 107 L31 98 C32 92 37 89 46 88 " +
-      "C80 84 118 80 148 76 C166 62 186 50 206 44 C222 40 246 38 268 41 " +
-      "C296 45 320 52 338 62 C348 70 354 78 357 88 L360 104 " +
-      "C360 114 356 120 348 120 L333 120 A32 32 0 1 0 271 120 " +
-      "L126 120 A32 32 0 1 0 64 120 Z",
+      "M51.9 128 L24 128 C17 128 13 122 12.5 114 L12 104 C12 94 16 88 26 85 " +
+      "C60 76 110 66 146 60 C168 46 186 34 206 29 C226 25 252 25 268 28 " +
+      "C302 35 338 48 366 56 C376 58 382 61 384 66 L387 100 " +
+      "C387 116 382 128 370 128 L336.1 128 A31 31 0 1 0 281.9 128 " +
+      "L106.1 128 A31 31 0 1 0 51.9 128 Z",
     glass:
-      "M154 78 C172 64 190 53 208 48 C224 44 246 42 266 44 " +
-      "C292 47 314 54 330 63 C335 67 338 71 340 75 L312 75 " +
-      "C260 76 200 77 154 78 Z",
-    pillars: ["M238 44 L238 77", "M300 50 L303 75"],
+      "M150 62 C170 48 188 36 208 31 C228 27 252 27 266 30 " +
+      "C292 35 318 45 340 54 L320 57 C270 59 200 61 150 62 Z",
+    roofGlass: "M206 31 C226 27.5 252 27.5 266 30",
+    led: "M18 89 C28 85 40 82 52 80",
+    pillars: ["M246 29 L246 61"],
     seams: [
-      "M154 79 C153 92 154 106 158 117",
-      "M238 78 L238 117",
-      "M304 76 C307 88 307 100 302 108",
+      "M150 63 C148 84 150 106 156 125",
+      "M246 61 L246 125",
+      "M318 57 C321 68 320 78 312 82",
+      "M26 85 C60 76 110 66 146 60",
+      "M340 55 C352 57 362 60 368 62",
     ],
     handles: [
-      [194, 86],
-      [266, 85],
+      [192, 70],
+      [282, 67],
     ],
-    doorFront: "M154 79 L238 78 L238 117 L158 117 C154 106 153 92 154 79 Z",
-    doorRear: "M238 78 L304 76 C307 88 307 100 302 108 L292 117 L238 117 Z",
-    hood: "M46 88 C80 84 118 80 148 76 L146 82 C116 85 80 89 48 93 Z",
-    hoodPivot: [148, 76],
+    doorFront: "M150 62 L246 61 L246 125 L156 125 C150 106 148 84 150 62 Z",
+    doorRear: "M246 61 L318 57 C321 68 320 78 312 82 C296 84 284 98 282 125 L246 125 Z",
+    hood: "M26 85 C60 76 110 66 146 60 L146 66 C110 72 60 82 28 91 Z",
+    hoodPivot: [146, 60],
     hoodAngle: 14,
     lid:
-      "M296 46 C316 50 328 56 338 62 C348 70 354 78 357 88 L358 94 " +
-      "L344 94 C342 84 338 76 330 70 C320 62 310 58 296 54 Z",
-    lidPivot: [296, 46],
-    lidAngle: -45,
-    port: [343, 82, 10, 7],
-    headlight: "M34 93 C40 90 50 88 60 88 L58 91 C50 91 42 92 35 95 Z",
-    taillight: "M342 68 C349 74 354 80 356 88 L353 90 C350 82 346 76 340 71 Z",
-    beltline: "M58 92 C140 82 250 77 350 80",
+      "M340 54 C350 54 360 55 366 56 C376 58 382 61 384 66 L382 72 " +
+      "C370 66 356 62 340 60 Z",
+    lidPivot: [340, 56],
+    lidAngle: -28,
+    port: [361, 66, 9, 6],
+    mirror: "M150 58 C155 51 166 50 170 54 L168 60 C162 60 155 60 150 60 Z",
+    headlight: "M16 90 C24 86 38 82 54 79 L53 83 C40 86 27 90 17 94 Z",
+    taillight: "M362 58 C372 60 380 62 384 66 L384 72 C376 68 368 65 360 64 Z",
+    intake: "M13 116 C17 121 22 123 30 124 L46 124 L46 121 C31 121 22 119 15 113 Z",
+    rocker: "M106 128 L282 128 L282 123 C220 122 160 122 106 123 Z",
+    beltline: "M30 92 C120 78 250 70 380 70",
+  },
+  model_y: {
+    viewBox: "2 2 412 144",
+    wheels: [
+      [81, 111],
+      [312, 111],
+    ],
+    tire: 29,
+    arch: 33,
+    bottom: 125,
+    body:
+      "M51.1 125 L24 125 C17 125 12 119 12 111 L12 98 C12 88 16 80 26 77 " +
+      "C60 68 106 58 140 52 C160 36 180 22 204 15 C224 10 246 10 262 12 " +
+      "C296 16 330 26 352 38 C362 46 370 54 376 62 L383 96 " +
+      "C385 114 380 125 368 125 L341.9 125 A33 33 0 1 0 282.1 125 " +
+      "L110.9 125 A33 33 0 1 0 51.1 125 Z",
+    glass:
+      "M146 54 C166 40 184 26 206 19 C224 14 246 13 262 15 " +
+      "C292 19 318 28 338 40 C342 44 344 48 344 52 L320 52 " +
+      "C260 53 200 54 146 54 Z",
+    roofGlass: "M206 18 C224 13.5 246 12.5 262 14.5",
+    led: "M17 82 C27 78 40 75 54 72",
+    pillars: ["M240 15 L240 53", "M318 30 L318 52"],
+    seams: [
+      "M146 55 C144 78 146 100 152 122",
+      "M240 53 L240 122",
+      "M320 52 C324 64 324 74 316 78",
+      "M26 77 C60 68 106 58 140 52",
+      "M338 36 C350 42 360 50 366 58 L372 92",
+    ],
+    handles: [
+      [186, 62],
+      [276, 60],
+    ],
+    doorFront: "M146 54 L240 53 L240 122 L152 122 C146 100 144 78 146 54 Z",
+    doorRear: "M240 53 L320 52 C324 64 324 74 316 78 C298 80 286 96 284 122 L240 122 Z",
+    hood: "M26 77 C60 68 106 58 140 52 L140 58 C106 64 60 74 28 83 Z",
+    hoodPivot: [140, 52],
+    hoodAngle: 14,
+    lid:
+      "M338 34 C344 36 348 37 352 38 C362 46 370 54 376 62 L382 92 " +
+      "L370 92 L364 62 C360 54 350 46 338 40 Z",
+    lidPivot: [338, 34],
+    lidAngle: -30,
+    port: [362, 66, 9, 6],
+    mirror: "M146 50 C151 43 162 42 166 46 L164 52 C158 52 151 52 146 52 Z",
+    headlight: "M15 83 C24 78 38 74 56 71 L55 75 C40 78 27 82 16 87 Z",
+    taillight: "M356 52 C366 55 374 59 378 64 L379 70 C372 66 364 62 354 60 Z",
+    intake: "M13 112 C17 118 22 120 30 121 L46 121 L46 118 C31 118 22 116 15 109 Z",
+    rocker: "M110.9 125 L282.1 125 L282.1 120 C220 119 160 119 110.9 120 Z",
+    beltline: "M28 84 C120 68 250 58 380 64",
   },
 };
 
 const ORANGE = "#ff9800";
 
 function wheel([cx, cy], r) {
-  const rim = r * 0.66;
-  const spokes = [0, 72, 144, 216, 288]
-    .map(
-      (a) =>
-        `<path d="M${cx} ${cy - rim * 0.25} L${cx - rim * 0.28} ${cy - rim * 0.95} ` +
-        `L${cx + rim * 0.28} ${cy - rim * 0.95} Z" transform="rotate(${a} ${cx} ${cy})" ` +
-        `fill="#2b2e33"/>`,
-    )
-    .join("");
+  const rim = r * 0.7;
+  const spoke = (a) =>
+    `<path d="M${cx - rim * 0.09} ${cy - rim * 0.22} L${cx - rim * 0.3} ${cy - rim * 0.94} ` +
+    `A${rim} ${rim} 0 0 1 ${cx + rim * 0.3} ${cy - rim * 0.94} L${cx + rim * 0.09} ${cy - rim * 0.22} Z" ` +
+    `transform="rotate(${a} ${cx} ${cy})" fill="url(#td-rim)"/>`;
   return (
-    `<circle cx="${cx}" cy="${cy}" r="${r}" fill="#151618"/>` +
-    `<circle cx="${cx}" cy="${cy}" r="${rim}" fill="url(#td-rim)"/>` +
-    spokes +
-    `<circle cx="${cx}" cy="${cy}" r="${rim * 0.22}" fill="#3a3e44" stroke="#8a9098" stroke-width="0.6"/>`
+    `<circle cx="${cx}" cy="${cy}" r="${r}" fill="#141517"/>` +
+    `<circle cx="${cx}" cy="${cy}" r="${r - 1.2}" fill="none" stroke="#2a2c30" stroke-width="1.4"/>` +
+    `<circle cx="${cx}" cy="${cy}" r="${rim}" fill="#25282d"/>` +
+    `<circle cx="${cx}" cy="${cy}" r="${rim * 0.8}" fill="#3a3f46"/>` +
+    [0, 72, 144, 216, 288].map(spoke).join("") +
+    `<circle cx="${cx}" cy="${cy}" r="${rim}" fill="none" stroke="#9aa1a9" stroke-width="1"/>` +
+    `<circle cx="${cx}" cy="${cy}" r="${rim * 0.22}" fill="url(#td-rim)" stroke="#2a2c30" stroke-width=".6"/>`
   );
 }
 
@@ -322,77 +335,85 @@ export function carSvg(body, color, state, L) {
   const paint = COLORS[color] || color || COLORS.white;
   const s = state || {};
   const light = ["white", "silver"].includes(color);
-  const seam = light ? "rgba(0,0,0,.28)" : "rgba(255,255,255,.18)";
+  const seam = light ? "rgba(0,0,0,.3)" : "rgba(255,255,255,.2)";
+  const outline = light ? "rgba(0,0,0,.2)" : "rgba(255,255,255,.22)";
   const [px, py, pw, ph] = b.port;
-  const hood = s.frunk
-    ? `<path d="${b.hood}" fill="#0d0e10"/>` +
-      `<path d="${b.hood}" fill="${paint}" stroke="${seam}" stroke-width="0.8" ` +
-      `transform="rotate(${b.hoodAngle} ${b.hoodPivot[0]} ${b.hoodPivot[1]})"/>`
-    : "";
-  const lid = s.trunk
-    ? `<path d="${b.lid}" fill="#0d0e10"/>` +
-      `<path d="${b.lid}" fill="${paint}" stroke="${seam}" stroke-width="0.8" ` +
-      `transform="rotate(${b.lidAngle} ${b.lidPivot[0]} ${b.lidPivot[1]})"/>`
-    : "";
+  const panel = (d, pivot, angle) =>
+    `<path d="${d}" fill="#0b0c0e"/>` +
+    `<g transform="rotate(${angle} ${pivot[0]} ${pivot[1]})">` +
+    `<path d="${d}" fill="${paint}"/><path d="${d}" fill="url(#td-shade)" stroke="${outline}" stroke-width=".8"/></g>`;
+  const hood = s.frunk ? panel(b.hood, b.hoodPivot, b.hoodAngle) : "";
+  const lid = s.trunk ? panel(b.lid, b.lidPivot, b.lidAngle) : "";
+  const d = s.doors || {};
   const doors =
-    (s.doors && (s.doors.door_front_left || (!s.doors.door_rear_left && s.anyDoor))
+    (d.door_front_left || (s.anyDoor && !d.door_rear_left)
       ? `<path class="open" d="${b.doorFront}"/>`
-      : "") +
-    (s.doors && s.doors.door_rear_left ? `<path class="open" d="${b.doorRear}"/>` : "");
-  const portColor = s.charging ? "#43a047" : s.port ? "#4fc3f7" : "none";
+      : "") + (d.door_rear_left ? `<path class="open" d="${b.doorRear}"/>` : "");
+  const portColor = s.charging ? "#43a047" : "#4fc3f7";
+  const cableEnd = Math.min(px + 40, 400);
   const port =
     s.port || s.charging
       ? `<rect x="${px}" y="${py}" width="${pw}" height="${ph}" rx="2" fill="${portColor}" class="${s.charging ? "pulse" : ""}"/>` +
         (s.plugged || s.charging
-          ? `<path d="M${px + pw / 2} ${py + ph} C${px + pw / 2 + 4} ${py + 30} ${px + 30} 132 ${px + 46} 139" ` +
-            `fill="none" stroke="#2b2e33" stroke-width="3" stroke-linecap="round"/>`
+          ? `<path d="M${px + pw / 2} ${py + ph / 2} C${px + pw + 8} ${py + 6} ${px + 24} ${b.bottom - 6} ${cableEnd} 139" ` +
+            `fill="none" stroke="#202226" stroke-width="3" stroke-linecap="round"/>`
           : "")
       : "";
+  const arches = b.wheels
+    .map(([cx, cy]) => {
+      const dx = Math.sqrt(b.arch * b.arch - (b.bottom - cy) ** 2);
+      return `<path d="M${cx - dx} ${b.bottom} A${b.arch} ${b.arch} 0 1 1 ${cx + dx} ${b.bottom} Z" fill="#0b0c0e"/>`;
+    })
+    .join("");
   const title = L ? `<title>${L.vehicle}</title>` : "";
   return `
 <svg viewBox="${b.viewBox}" xmlns="http://www.w3.org/2000/svg" role="img">${title}
   <defs>
     <linearGradient id="td-shade" x1="0" y1="0" x2="0" y2="1">
-      <stop offset="0" stop-color="#fff" stop-opacity=".38"/>
-      <stop offset=".42" stop-color="#fff" stop-opacity="0"/>
-      <stop offset=".7" stop-color="#000" stop-opacity="0"/>
-      <stop offset="1" stop-color="#000" stop-opacity=".38"/>
+      <stop offset="0" stop-color="#fff" stop-opacity=".4"/>
+      <stop offset=".35" stop-color="#fff" stop-opacity=".06"/>
+      <stop offset=".55" stop-color="#fff" stop-opacity="0"/>
+      <stop offset=".78" stop-color="#000" stop-opacity=".08"/>
+      <stop offset="1" stop-color="#000" stop-opacity=".42"/>
     </linearGradient>
     <linearGradient id="td-glass" x1="0" y1="0" x2="1" y2="1">
-      <stop offset="0" stop-color="#3b4450"/>
-      <stop offset=".5" stop-color="#14181d"/>
-      <stop offset="1" stop-color="#262c33"/>
+      <stop offset="0" stop-color="#4a5563"/>
+      <stop offset=".45" stop-color="#151a20"/>
+      <stop offset="1" stop-color="#2a313a"/>
     </linearGradient>
-    <radialGradient id="td-rim" cx=".4" cy=".35" r=".8">
-      <stop offset="0" stop-color="#d4d8dd"/>
-      <stop offset=".7" stop-color="#8e949b"/>
-      <stop offset="1" stop-color="#5d636a"/>
-    </radialGradient>
+    <linearGradient id="td-rim" x1="0" y1="0" x2="1" y2="1">
+      <stop offset="0" stop-color="#e3e6ea"/>
+      <stop offset=".55" stop-color="#9ba2aa"/>
+      <stop offset="1" stop-color="#5f666e"/>
+    </linearGradient>
     <radialGradient id="td-shadow" cx=".5" cy=".5" r=".5">
-      <stop offset="0" stop-color="#000" stop-opacity=".45"/>
+      <stop offset="0" stop-color="#000" stop-opacity=".5"/>
       <stop offset="1" stop-color="#000" stop-opacity="0"/>
     </radialGradient>
   </defs>
-  <ellipse cx="200" cy="140" rx="185" ry="7" fill="url(#td-shadow)"/>
+  <ellipse cx="200" cy="140" rx="196" ry="6" fill="url(#td-shadow)"/>
+  ${arches}
   <g data-role="body">
     <path d="${b.body}" fill="${paint}"/>
-    <path d="${b.body}" fill="url(#td-shade)" stroke="${light ? "rgba(0,0,0,.18)" : "rgba(255,255,255,.22)"}" stroke-width=".8"/>
-    <path d="${b.beltline}" fill="none" stroke="#fff" stroke-opacity=".22" stroke-width="1.2"/>
+    <path d="${b.body}" fill="url(#td-shade)" stroke="${outline}" stroke-width=".8"/>
+    <path d="${b.rocker}" fill="#000" fill-opacity=".22"/>
+    <path d="${b.intake}" fill="#0b0c0e" fill-opacity=".7"/>
+    <path d="${b.beltline}" fill="none" stroke="#fff" stroke-opacity=".28" stroke-width="1.1"/>
   </g>
   <path d="${b.glass}" fill="url(#td-glass)" data-role="windows" class="${s.anyWindow ? "open-glass" : ""}"/>
-  ${b.pillars.map((d) => `<path d="${d}" stroke="#0b0c0e" stroke-width="3"/>`).join("")}
-  ${b.seams.map((d) => `<path d="${d}" fill="none" stroke="${seam}" stroke-width="1"/>`).join("")}
-  ${b.handles.map(([x, y]) => `<rect x="${x}" y="${y}" width="16" height="2.6" rx="1.3" fill="${seam}"/>`).join("")}
+  <path d="${b.roofGlass}" fill="none" stroke="#0b0c0e" stroke-width="2.4" stroke-linecap="round"/>
+  <path d="${b.glass}" fill="none" stroke="#fff" stroke-opacity=".12" stroke-width=".8"/>
+  ${b.pillars.map((p) => `<path d="${p}" stroke="#0b0c0e" stroke-width="3.2"/>`).join("")}
+  ${b.seams.map((p) => `<path d="${p}" fill="none" stroke="${seam}" stroke-width=".9"/>`).join("")}
+  ${b.handles.map(([x, y]) => `<rect x="${x}" y="${y}" width="17" height="2.6" rx="1.3" fill="${seam}"/>`).join("")}
+  <path d="${b.mirror}" fill="#0b0c0e"/>
   <g data-role="doors">${doors}</g>
-  <path d="${b.headlight}" fill="#f4f7fb" opacity=".9"/>
+  <path d="${b.headlight}" fill="#2a2e34"/>
+  <path d="${b.led}" fill="none" stroke="#f4f7fb" stroke-width="1.1" stroke-linecap="round"/>
   <path d="${b.taillight}" fill="#c62828"/>
   <g data-role="frunk">${hood}</g>
   <g data-role="trunk">${lid}</g>
   <g data-role="charge_port_door">${port}</g>
-  ${b.wheels.map(([cx, cy]) => {
-    const dx = Math.sqrt(b.arch * b.arch - (b.bottom - cy) ** 2);
-    return `<path d="M${cx - dx} ${b.bottom} A${b.arch} ${b.arch} 0 1 1 ${cx + dx} ${b.bottom} Z" fill="#0d0e10"/>`;
-  }).join("")}
   ${b.wheels.map((w) => wheel(w, b.tire)).join("")}
 </svg>`;
 }
