@@ -19,7 +19,11 @@ i montanti.
 
 - Model Y: il configuratore non ha la vista laterale, le forme sono stimate
   dalla 3/4 (cofano più alto e tondo, fiancata più massiccia).
-- Vetri e riflessi più morbidi (si vedono ancora le sfaccettature).
+- Terza passata fatta: finestrini trasparenti (si vedono i vetri del lato
+  opposto e i sedili), lunotto più stretto del tetto con fascia di separazione,
+  riflessi senza bande. Resta da fare il cruscotto dietro il parabrezza e
+  qualche sfaccettatura sul portellone e sulla coda.
+- Muso della Model 3 ancora troppo a punta; coda della Model Y pesante.
 - Peso: circa 100 KB per vista; la card disegna solo la vista a schermo.
 
 ### Icone
