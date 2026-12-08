@@ -6,7 +6,7 @@ from homeassistant.config_entries import ConfigEntryState
 from homeassistant.core import HomeAssistant
 from pytest_homeassistant_custom_component.common import MockConfigEntry
 
-from custom_components.tesla_dashboard.const import DOMAIN
+from custom_components.tesla_dashboard.const import DOMAIN, FRONTEND_URL
 
 from .conftest import CUSTOM_ID, FLEET_VIN, Sources
 
@@ -64,3 +64,18 @@ async def test_missing_vehicle_retries(hass: HomeAssistant) -> None:
     await hass.config_entries.async_setup(entry.entry_id)
     await hass.async_block_till_done()
     assert entry.state is ConfigEntryState.SETUP_RETRY
+
+
+async def test_card_is_served(
+    hass: HomeAssistant, sources: Sources, hass_client
+) -> None:
+    """The card and strategy module is served and loaded by the frontend."""
+    entry = _entry("tesla_fleet", FLEET_VIN, "model_3", "white")
+    entry.add_to_hass(hass)
+    assert await hass.config_entries.async_setup(entry.entry_id)
+    await hass.async_block_till_done()
+
+    client = await hass_client()
+    resp = await client.get(FRONTEND_URL)
+    assert resp.status == 200
+    assert "tesla-dashboard-card" in await resp.text()

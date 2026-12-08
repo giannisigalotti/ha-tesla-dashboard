@@ -4,6 +4,9 @@ from __future__ import annotations
 
 DOMAIN = "tesla_dashboard"
 
+FRONTEND_FILE = "tesla-dashboard.js"
+FRONTEND_URL = f"/{DOMAIN}/{FRONTEND_FILE}"
+
 CONF_SOURCE = "source"
 CONF_IDENTIFIER = "identifier"
 CONF_VEHICLE = "vehicle"

@@ -2,22 +2,38 @@
 
 from __future__ import annotations
 
+from pathlib import Path
+
+from homeassistant.components.frontend import add_extra_js_url
+from homeassistant.components.http import StaticPathConfig
 from homeassistant.config_entries import ConfigEntry
 from homeassistant.core import HomeAssistant
 from homeassistant.exceptions import ConfigEntryNotReady
 from homeassistant.helpers import config_validation as cv
 from homeassistant.helpers.typing import ConfigType
+from homeassistant.loader import async_get_integration
 
 from . import websocket
-from .const import CONF_IDENTIFIER, CONF_SOURCE, DOMAIN
+from .const import CONF_IDENTIFIER, CONF_SOURCE, DOMAIN, FRONTEND_FILE, FRONTEND_URL
 from .discovery import async_get_vehicle
 
 CONFIG_SCHEMA = cv.config_entry_only_config_schema(DOMAIN)
 
 
 async def async_setup(hass: HomeAssistant, config: ConfigType) -> bool:
-    """Register the WebSocket API."""
+    """Register the WebSocket API and the dashboard card."""
     websocket.async_register(hass)
+    integration = await async_get_integration(hass, DOMAIN)
+    await hass.http.async_register_static_paths(
+        [
+            StaticPathConfig(
+                FRONTEND_URL,
+                str(Path(__file__).parent / "frontend" / FRONTEND_FILE),
+                cache_headers=False,
+            )
+        ]
+    )
+    add_extra_js_url(hass, f"{FRONTEND_URL}?v={integration.version}")
     return True
 
 
