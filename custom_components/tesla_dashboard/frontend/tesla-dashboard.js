@@ -385,6 +385,8 @@ const CARD_TEXT = {
 };
 
 const VIEWS = ["main", "charger", "controls", "climate"];
+/** Names accepted by the `view` option of the card, and by the parts of a section. */
+const CARD_VIEWS = { main: "main", charge: "charger", charger: "charger", controls: "controls", climate: "climate" };
 
 /** The state a toggle asks for, shown at once while the car answers. */
 export function toggleTarget(stateObj) {
@@ -592,7 +594,8 @@ export function studioCard(ctx) {
     `</div>`;
 
   const header = (key, title) =>
-    `<div class="hd" data-k="${key}"><div class="back press" data-act="view:main">${mdi("mdi:chevron-left")}</div>` +
+    `<div class="hd" data-k="${key}">` +
+    (ctx.fixed ? `<div class="back ghost"></div>` : `<div class="back press" data-act="view:main">${mdi("mdi:chevron-left")}</div>`) +
     `<div class="htitle">${esc(title)}</div><div class="back ghost"></div></div>`;
 
   const hotspot = (P, key, where, label, on, cls = "") =>
@@ -813,9 +816,9 @@ const STUDIO_CSS = `
   .st .hs.plug i { background: #64d2ff; }
   @keyframes td-ping { 70% { box-shadow: 0 0 0 12px rgba(62,106,225,0); } 100% { box-shadow: 0 0 0 0 rgba(62,106,225,0); } }
   @keyframes td-ping-g { 0% { box-shadow: 0 0 0 0 rgba(48,209,88,.7); } 70% { box-shadow: 0 0 0 14px rgba(48,209,88,0); } 100% { box-shadow: 0 0 0 0 rgba(48,209,88,0); } }
-  .st .rbs { display: flex; justify-content: space-around; margin: 0 0 14px; }
+  .st .rbs { display: flex; justify-content: space-around; margin: 0 0 14px; container-type: inline-size; }
   .st .rb { display: flex; flex-direction: column; align-items: center; cursor: pointer; }
-  .st .ring { width: 54px; height: 54px; border-radius: 50%; display: flex; align-items: center; justify-content: center;
+  .st .ring { width: min(54px, 20cqw); height: min(54px, 20cqw); border-radius: 50%; display: flex; align-items: center; justify-content: center;
     color: #d0d1d3; background: rgba(255,255,255,.05); transition: background .3s, color .3s, box-shadow .3s; }
   .st .rb.active .ring { color: #fff; background: rgba(62,106,225,.22); box-shadow: inset 0 0 0 1.5px #3e6ae1; }
   .st .ring ha-icon, .st .ring .ic { --mdc-icon-size: 26px; width: 26px; height: 26px; }
@@ -917,6 +920,9 @@ class TeslaDashboardCard extends HTMLElement {
 
   setConfig(config) {
     this._config = config || {};
+    // `view` pins the card to one view (charge, controls, climate): no way back to the main one.
+    this._fixed = CARD_VIEWS[this._config.view] && CARD_VIEWS[this._config.view] !== "main" ? CARD_VIEWS[this._config.view] : undefined;
+    this._view = this._fixed;
     this._vehicle = undefined;
     this._signature = undefined;
     this._load();
@@ -1094,6 +1100,7 @@ class TeslaDashboardCard extends HTMLElement {
       v,
       s,
       view: this._view || "main",
+      fixed: Boolean(this._fixed),
       T: CARD_TEXT[lang],
       fmt,
       pending: new Set(this._pending.keys()),
@@ -1271,6 +1278,11 @@ const EDITOR_TEXT = {
     vehicle: "Auto",
     name: "Nome",
     style: "Stile",
+    view: "Vista",
+    fullCard: "Scheda completa (con le quattro viste)",
+    charge: "Solo ricarica",
+    controls: "Solo comandi",
+    climate: "Solo clima",
     commands: "Comandi da",
     buttons: "Pulsanti",
     buttonsHelp: "Ogni pulsante usa l'entità della sorgente scelta; puoi cambiarla qui.",
@@ -1304,6 +1316,11 @@ const EDITOR_TEXT = {
     vehicle: "Car",
     name: "Name",
     style: "Style",
+    view: "View",
+    fullCard: "Full card (all four views)",
+    charge: "Charge only",
+    controls: "Controls only",
+    climate: "Climate only",
     commands: "Commands from",
     buttons: "Buttons",
     buttonsHelp: "Every button uses the entity of the chosen source; change it here.",
@@ -1396,6 +1413,7 @@ class TeslaDashboardCardEditor extends HTMLElement {
     this._form.data = {
       ...cfg,
       style: cfg.style || "default",
+      view: CARD_VIEWS[cfg.view] || "main",
       commands: cfg.commands || "default",
       buttons: { ...defaults, ...(cfg.buttons || {}) },
     };
@@ -1416,6 +1434,15 @@ class TeslaDashboardCardEditor extends HTMLElement {
               option("studio", T.studio),
               option("drawing", T.drawing),
             ],
+          },
+        },
+      },
+      {
+        name: "view",
+        selector: {
+          select: {
+            mode: "dropdown",
+            options: [option("main", T.fullCard), option("charge", T.charge), option("controls", T.controls), option("climate", T.climate)],
           },
         },
       },
@@ -1453,6 +1480,7 @@ class TeslaDashboardCardEditor extends HTMLElement {
     const cfg = { ...value };
     if (cfg.style === "default") delete cfg.style;
     if (cfg.commands === "default") delete cfg.commands;
+    if (cfg.view === "main") delete cfg.view;
     const v = this._vehicle(cfg);
     const sameCar = cfg.vehicle === this._config.vehicle;
     // Keep only the buttons that differ from the source defaults.
@@ -1474,27 +1502,46 @@ class TeslaDashboardCardEditor extends HTMLElement {
 
 // --- Strategies --------------------------------------------------------------
 
-/** Sections of the cars: the card and, when there is a position, a map. */
-export function vehicleSections(vehicles, L) {
-  return vehicles.map((v) => ({
-    type: "grid",
-    cards: [
-      { type: "heading", heading: v.name, heading_style: "title", icon: "mdi:car-electric" },
-      { type: "custom:tesla-dashboard-card", vehicle: v.entry_id },
-      ...(v.entities.location
-        ? [
-            {
-              type: "map",
-              title: L.map,
-              entities: [{ entity: v.entities.location }],
-              hours_to_show: 24,
-              default_zoom: 15,
-              theme_mode: "auto",
-            },
-          ]
-        : []),
-    ],
-  }));
+/** What a section of a car can hold; the default is one section with these three. */
+export const SECTION_PARTS = ["heading", "card", "charge", "controls", "climate", "map"];
+const DEFAULT_PARTS = ["heading", "card", "map"];
+
+/**
+ * Sections of the cars. `parts` says what goes in them and in which order: a
+ * list of parts makes one section per car, a list of lists makes several
+ * (for example [["heading", "card"], ["charge", "climate", "map"]]).
+ */
+export function vehicleSections(vehicles, L, config = {}) {
+  let groups = Array.isArray(config.parts) && config.parts.length ? config.parts : DEFAULT_PARTS;
+  if (!groups.some(Array.isArray)) groups = [groups];
+  const span = Number(config.columns);
+  const sections = [];
+  for (const v of vehicles) {
+    for (const group of groups) {
+      const cards = [];
+      for (const part of [].concat(group)) {
+        if (part === "heading") {
+          cards.push({ type: "heading", heading: v.name, heading_style: "title", icon: "mdi:car-electric" });
+        } else if (part === "card") {
+          cards.push({ type: "custom:tesla-dashboard-card", vehicle: v.entry_id });
+        } else if (part === "charge" || part === "controls" || part === "climate") {
+          cards.push({ type: "custom:tesla-dashboard-card", vehicle: v.entry_id, view: part });
+        } else if (part === "map" && v.entities.location) {
+          cards.push({
+            type: "map",
+            title: L.map,
+            entities: [{ entity: v.entities.location }],
+            hours_to_show: 24,
+            default_zoom: 15,
+            theme_mode: "auto",
+          });
+        }
+      }
+      if (!cards.length) continue;
+      sections.push({ type: "grid", ...(span >= 1 && span <= 4 ? { column_span: span } : {}), cards });
+    }
+  }
+  return sections;
 }
 
 export async function teslaView(hass, config) {
@@ -1514,13 +1561,13 @@ export async function teslaView(hass, config) {
     path: "tesla",
     icon: "mdi:car-electric",
     type: "sections",
-    max_columns: Math.max(2, Math.min(4, vehicles.length * 2)),
   };
   if (!vehicles.length) {
     view.sections = [{ type: "grid", cards: [{ type: "markdown", content: L.noVehicle }] }];
     return view;
   }
-  view.sections = vehicleSections(vehicles, L);
+  view.sections = vehicleSections(vehicles, L, cfg);
+  view.max_columns = Math.max(2, Math.min(4, view.sections.length));
   return view;
 }
 
