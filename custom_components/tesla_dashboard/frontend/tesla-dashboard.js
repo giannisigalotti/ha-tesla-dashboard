@@ -1277,6 +1277,12 @@ const EDITOR_TEXT = {
   it: {
     vehicle: "Auto",
     name: "Nome",
+    title: "Titolo",
+    vehicles: "Auto da mostrare (tutte se non scegli nulla)",
+    columns: "Larghezza delle section",
+    columnsAuto: "Automatica",
+    columnsN: "{n} colonne",
+    partsYaml: "Le parti di questa vista sono divise in più section: si cambiano da YAML.",
     parts: "Cosa mostrare (nell'ordine)",
     partsHelp: "Trascina per cambiare l'ordine. La mappa compare solo se l'auto ha una posizione.",
     partLabels: {
@@ -1325,6 +1331,12 @@ const EDITOR_TEXT = {
   en: {
     vehicle: "Car",
     name: "Name",
+    title: "Title",
+    vehicles: "Cars to show (all when none is chosen)",
+    columns: "Width of the sections",
+    columnsAuto: "Automatic",
+    columnsN: "{n} columns",
+    partsYaml: "The parts of this view are split over several sections: change them in YAML.",
     parts: "What to show (in order)",
     partsHelp: "Drag to change the order. The map only shows when the car has a position.",
     partLabels: {
@@ -1607,7 +1619,125 @@ export async function teslaView(hass, config) {
   return view;
 }
 
+/** Editor of the dashboard and view strategies: title, cars, parts of each car's section. */
+class TeslaViewEditor extends HTMLElement {
+  setConfig(config) {
+    this._config = config || {};
+    this._update();
+  }
+
+  set hass(hass) {
+    this._hass = hass;
+    if (!this._vehicles) {
+      this._vehicles = [];
+      fetchVehicles(hass, true).then((v) => {
+        this._vehicles = v;
+        this._update();
+      });
+    }
+    this._update();
+  }
+
+  _update() {
+    if (!this._hass || !this._config) return;
+    if (!this._form) {
+      this._form = document.createElement("ha-form");
+      this._form.addEventListener("value-changed", (ev) => this._changed(ev.detail.value));
+      this.appendChild(this._form);
+    }
+    const T = EDITOR_TEXT[(this._hass.language || "en").startsWith("it") ? "it" : "en"];
+    const option = (value, label) => ({ value, label });
+    const cfg = this._config;
+    const nested = Array.isArray(cfg.parts) && cfg.parts.some(Array.isArray);
+    // Commands can come from any source integration one of the cars has.
+    const sources = [...new Set(this._vehicles.flatMap((v) => (v.sources || []).map((x) => x.source)))];
+    this._form.hass = this._hass;
+    this._form.data = {
+      ...cfg,
+      vehicles: cfg.vehicles || [],
+      parts: nested ? DEFAULT_PARTS : cfg.parts || DEFAULT_PARTS,
+      columns: String(cfg.columns || "auto"),
+      commands: cfg.commands || "default",
+    };
+    this._form.schema = [
+      { name: "title", selector: { text: {} } },
+      {
+        name: "vehicles",
+        selector: {
+          select: { multiple: true, mode: "list", options: this._vehicles.map((x) => option(x.entry_id, x.name)) },
+        },
+      },
+      ...(nested
+        ? []
+        : [
+            {
+              name: "parts",
+              selector: {
+                select: {
+                  multiple: true,
+                  reorder: true,
+                  mode: "list",
+                  options: SECTION_PARTS.map((p) => option(p, T.partLabels[p])),
+                },
+              },
+            },
+          ]),
+      {
+        name: "columns",
+        selector: {
+          select: {
+            mode: "dropdown",
+            options: [
+              option("auto", T.columnsAuto),
+              ...[1, 2, 3, 4].map((n) => option(String(n), T.columnsN.replace("{n}", n))),
+            ],
+          },
+        },
+      },
+      {
+        name: "commands",
+        selector: {
+          select: {
+            mode: "dropdown",
+            options: [
+              option("default", T.sameSource),
+              ...sources.map((x) => option(x, SOURCE_NAMES[x] || x)),
+            ],
+          },
+        },
+      },
+    ];
+    this._form.computeLabel = (f) => T[f.name] || f.name;
+    this._form.computeHelper = (f) => (f.name === "commands" ? T.buttonsHelp : f.name === "parts" ? T.partsHelp : undefined);
+    this._nested = nested;
+    this._yamlNote = nested ? T.partsYaml : "";
+    if (!this._note) {
+      this._note = document.createElement("p");
+      this._note.style.cssText = "color:var(--secondary-text-color);margin:8px 0 0";
+      this.appendChild(this._note);
+    }
+    this._note.textContent = this._yamlNote;
+  }
+
+  _changed(value) {
+    const cfg = { ...value };
+    if (cfg.columns === "auto") delete cfg.columns;
+    else cfg.columns = Number(cfg.columns);
+    if (cfg.commands === "default") delete cfg.commands;
+    if (this._nested) cfg.parts = this._config.parts;
+    for (const k of Object.keys(cfg)) {
+      if (cfg[k] === "" || cfg[k] == null || (Array.isArray(cfg[k]) && !cfg[k].length)) delete cfg[k];
+    }
+    this._config = cfg;
+    this.dispatchEvent(new CustomEvent("config-changed", { detail: { config: cfg }, bubbles: true, composed: true }));
+  }
+}
+
 class TeslaDashboardStrategy extends HTMLElement {
+  static async getConfigElement() {
+    return document.createElement("tesla-dashboard-view-editor");
+  }
+
   static async generate(config, hass) {
     const view = await teslaView(hass, config);
     return { title: (config && config.title) || "Tesla", views: [view] };
@@ -1615,6 +1745,10 @@ class TeslaDashboardStrategy extends HTMLElement {
 }
 
 class TeslaViewStrategy extends HTMLElement {
+  static async getConfigElement() {
+    return document.createElement("tesla-dashboard-view-editor");
+  }
+
   static async generate(config, hass) {
     return teslaView(hass, config);
   }
@@ -1688,6 +1822,7 @@ if (typeof window !== "undefined" && typeof customElements !== "undefined") {
   define("ll-strategy-view-tesla-dashboard", TeslaViewStrategy);
   define("ll-strategy-section-tesla-dashboard", TeslaSectionStrategy);
   define("tesla-dashboard-section-editor", TeslaSectionEditor);
+  define("tesla-dashboard-view-editor", TeslaViewEditor);
 
   const it = (document.documentElement.lang || navigator.language || "en")
     .toLowerCase()
