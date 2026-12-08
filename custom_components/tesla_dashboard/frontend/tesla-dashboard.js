@@ -477,9 +477,9 @@ function hinge(p, [hx, hz], deg) {
 }
 
 export const CAMERAS = {
-  front: { az: 18, el: 3, end: -1, dist: 14000 },
+  front: { az: 26, el: 6, end: -1, dist: 10000 },
   side: { az: 0, el: 5, end: -1 },
-  rear: { az: 38, el: 9, end: 1, dist: 14000 },
+  rear: { az: 36, el: 8, end: 1, dist: 10000 },
 };
 
 function camera(m, name) {
@@ -510,11 +510,13 @@ const toHex = (c) =>
   "#" + c.map((v) => Math.round(255 * Math.min(1, Math.max(0, v)) ** (1 / 2.2)).toString(16).padStart(2, "0")).join("");
 
 function studioLight(r) {
+  // Soft box above, dark horizon, dim floor: blended, so the paint does not band.
+  const ramp = (a, b, x) => {
+    const t = Math.min(1, Math.max(0, (x - a) / (b - a)));
+    return t * t * (3 - 2 * t);
+  };
   const z = r[2];
-  if (z > 0.42) return 1;
-  if (z > 0.06) return 0.34 + (0.66 * (z - 0.06)) / 0.36;
-  if (z > -0.04) return 0.05;
-  return 0.13;
+  return 0.06 + 0.07 * ramp(0.02, -0.5, z) + 0.28 * ramp(0.02, 0.2, z) + 0.6 * ramp(0.18, 0.5, z);
 }
 
 function shade(base, n, view, material) {
@@ -738,8 +740,8 @@ function carDrawing(body, color, view) {
     } else pts.push(...sample(back, front, 10, (x) => ["j", x, b]));
     return pts;
   };
-  decal(dlo(m.doors[0] + 20, tip, 0), { fill: "#0b0c0e", mirror: true });
-  const glassPane = { fill: "url(#td3-glass)", stroke: "rgba(255,255,255,.08)", width: 0.8, mirror: true, lift: 30 };
+  decal(dlo(m.doors[0] + 20, tip, 0), { fill: "#0b0c0e", mirror: true, lift: 160 });
+  const glassPane = { fill: "url(#td3-glass)", stroke: "rgba(255,255,255,.08)", width: 0.8, mirror: true, lift: 200 };
   decal(dlo(m.doors[0] + 50, m.doors[1] - 45, 0.1, false), glassPane);
   decal(dlo(m.doors[1] + 50, m.doors[2] - 10, 0.1, false), glassPane);
   decal(dlo(m.doors[2] + 25, tip - 45, 0.1), glassPane);
