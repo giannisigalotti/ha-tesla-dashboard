@@ -11,9 +11,16 @@ lunghezza) visto da tre camere: 3/4 anteriore (vista principale), 3/4 posteriore
 aprono, sportello e cavo di ricarica con luce animata. Usate anche quando
 l'immagine del configuratore Tesla non arriva.
 
-- Rifinire le forme guardandole con Gianni (muso, coda, Model Y più alta).
-- Vetri e riflessi più morbidi (oggi si vedono le sfaccettature).
-- Peso: circa 110 KB per vista; la card disegna solo la vista a schermo.
+Seconda passata fatta: profilo della Model 3 misurato sulla vista laterale del
+configuratore, camera 3/4 come la sua foto, finestrini con montanti neri e
+tetto, fari più grandi, presa d'aria bassa, cerchi a cinque doppie razze,
+ruote che si vedono solo dentro il passaruota, portellone della Model Y senza
+i montanti.
+
+- Model Y: il configuratore non ha la vista laterale, le forme sono stimate
+  dalla 3/4 (cofano più alto e tondo, fiancata più massiccia).
+- Vetri e riflessi più morbidi (si vedono ancora le sfaccettature).
+- Peso: circa 100 KB per vista; la card disegna solo la vista a schermo.
 
 ### Icone
 

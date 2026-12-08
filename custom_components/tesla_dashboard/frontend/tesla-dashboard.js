@@ -211,44 +211,57 @@ export function vehicleState(hass, entities) {
 // colour of the car. Frunk and trunk open in 3D: both positions are in the
 // picture and CSS fades from one to the other, like the charge port and cable.
 
-const MODELS = {
+export const MODELS = {
   model_3: {
     length: 4694,
-    axles: [840, 3715],
+    axles: [830, 3705],
     wheel: 334,
     tread: 235,
     track: 1580,
-    // [x, value] along the length: centre line of the top, beltline (where the
-    // side meets the glass or the hood), bottom, half width, half width of the top.
-    top: [[0, 540], [25, 610], [80, 668], [200, 716], [500, 772], [900, 828], [1330, 905], [1500, 1035], [1800, 1240], [2100, 1392], [2400, 1440], [2750, 1436], [3050, 1392], [3400, 1262], [3800, 1092], [4200, 1062], [4520, 1044], [4612, 1028], [4668, 962], [4694, 862]],
-    belt: [[0, 512], [25, 580], [80, 632], [200, 680], [500, 736], [900, 790], [1330, 868], [1800, 900], [2500, 925], [3200, 968], [3800, 1004], [4200, 1000], [4520, 990], [4612, 975], [4668, 918], [4694, 842]],
-    bottom: [[0, 410], [40, 300], [100, 250], [250, 205], [840, 155], [2300, 138], [3715, 152], [4400, 232], [4694, 420]],
-    width: [[0, 260], [40, 500], [120, 680], [250, 790], [450, 862], [800, 908], [1300, 925], [3500, 925], [4100, 915], [4450, 880], [4600, 822], [4664, 742], [4694, 620]],
-    roof: [[0, 300], [150, 620], [700, 712], [1330, 722], [1800, 650], [2400, 600], [3050, 600], [3500, 640], [3800, 700], [4300, 702], [4600, 642], [4694, 480]],
-    cowl: 1330,
-    glassEnd: 3800,
-    hood: [235, 1330],
-    deck: { from: 3800, corner: 4632, above: 720, angle: 46 },
-    port: [4532, 905],
-    doors: [1345, 2470, 3330],
+    // [x, value] along the length: centre line of the top (hood, glass, trunk),
+    // top of the front wings, beltline (where the side meets the glass or the
+    // hood), bottom, half width and half width of the top.
+    top: [[0, 575], [40, 628], [80, 662], [161, 698], [241, 732], [322, 762], [402, 794], [482, 820], [563, 840], [643, 854], [724, 868], [804, 878], [884, 890], [965, 902], [1045, 915], [1125, 935], [1206, 990], [1286, 1033], [1367, 1075], [1447, 1118], [1527, 1157], [1608, 1191], [1688, 1229], [1769, 1260], [1849, 1290], [1929, 1319], [2010, 1345], [2090, 1362], [2171, 1383], [2251, 1396], [2412, 1421], [2573, 1435], [2733, 1443], [2894, 1443], [3055, 1439], [3216, 1426], [3376, 1404], [3537, 1379], [3698, 1345], [3859, 1298], [4020, 1247], [4180, 1191], [4341, 1136], [4502, 1089], [4582, 1075], [4625, 1062], [4652, 1010], [4676, 900], [4694, 720]],
+    crown: [[0, 610], [80, 690], [161, 724], [241, 760], [322, 790], [402, 823], [482, 849], [563, 870], [643, 884], [724, 899], [804, 909], [884, 921], [965, 934], [1045, 946], [1125, 952], [1300, 958]],
+    belt: [[0, 540], [40, 590], [80, 622], [241, 690], [402, 752], [563, 800], [724, 830], [884, 852], [1045, 876], [1125, 890], [1300, 912], [1950, 931], [2400, 956], [3000, 995], [3600, 1040], [3900, 1058], [4180, 1060], [4502, 1040], [4582, 1030], [4625, 1012], [4652, 965], [4676, 880], [4694, 700]],
+    bottom: [[0, 470], [30, 375], [80, 295], [160, 215], [400, 178], [830, 152], [2300, 140], [3705, 152], [4300, 200], [4453, 248], [4600, 300], [4660, 380], [4694, 480]],
+    width: [[0, 380], [40, 600], [120, 745], [250, 845], [450, 905], [650, 921], [1300, 925], [3500, 925], [4150, 920], [4450, 895], [4600, 845], [4664, 770], [4694, 680]],
+    roof: [[0, 300], [150, 640], [700, 720], [1125, 730], [1600, 660], [2400, 610], [3000, 610], [3600, 640], [4150, 700], [4400, 700], [4600, 650], [4694, 500]],
+    cowl: 1125,
+    glassEnd: 4150,
+    hood: [250, 1125],
+    deck: { from: 4150, corner: 4600, above: 640, angle: 50 },
+    port: [4545, 905],
+    doors: [1290, 2470, 3330],
+    windows: [1880, 3800],
+    // Headlight: inner and outer end on the front, back end on the wing.
+    lamp: [420, 610, 640],
+    // Lower intake: half width, bottom and top.
+    intake: [560, 330, 385],
+    rim: 0.72,
   },
   model_y: {
     length: 4751,
-    axles: [890, 3780],
-    wheel: 355,
+    axles: [895, 3785],
+    wheel: 356,
     tread: 255,
     track: 1636,
-    top: [[0, 660], [25, 740], [80, 805], [200, 852], [500, 912], [900, 975], [1300, 1062], [1500, 1215], [1800, 1440], [2100, 1590], [2450, 1628], [2900, 1622], [3300, 1584], [3700, 1490], [4100, 1370], [4450, 1262], [4600, 1222], [4672, 1196], [4712, 1120], [4751, 930]],
-    belt: [[0, 622], [25, 700], [80, 758], [200, 800], [500, 858], [900, 918], [1300, 1000], [1900, 1036], [2600, 1058], [3300, 1086], [3800, 1098], [4200, 1100], [4600, 1100], [4672, 1080], [4712, 1010], [4751, 880]],
-    bottom: [[0, 450], [40, 340], [100, 285], [250, 232], [890, 178], [2300, 166], [3780, 178], [4450, 262], [4751, 452]],
-    width: [[0, 280], [40, 520], [120, 712], [250, 822], [450, 896], [800, 945], [1300, 960], [3500, 960], [4100, 950], [4450, 915], [4620, 860], [4710, 780], [4751, 660]],
-    roof: [[0, 320], [150, 650], [700, 742], [1300, 762], [1850, 690], [2500, 655], [3200, 655], [3700, 662], [4400, 690], [4620, 660], [4751, 520]],
-    cowl: 1300,
-    glassEnd: 4560,
-    hood: [255, 1300],
-    deck: { from: 3460, corner: 4600, above: 640, angle: 72 },
-    port: [4575, 990],
-    doors: [1365, 2500, 3390],
+    top: [[0, 668], [80, 752], [240, 822], [480, 892], [720, 937], [960, 972], [1150, 1010], [1300, 1100], [1500, 1225], [1750, 1380], [2050, 1540], [2350, 1600], [2700, 1624], [3000, 1616], [3300, 1595], [3600, 1556], [3900, 1492], [4200, 1400], [4450, 1300], [4560, 1250], [4620, 1222], [4672, 1150], [4712, 1030], [4751, 790]],
+    crown: [[0, 690], [80, 778], [240, 848], [480, 918], [720, 963], [960, 996], [1150, 1028], [1300, 1036]],
+    belt: [[0, 628], [80, 712], [240, 780], [480, 848], [720, 893], [960, 926], [1150, 958], [1300, 985], [2000, 995], [3000, 1030], [3800, 1075], [4200, 1105], [4450, 1124], [4600, 1108], [4672, 1060], [4712, 975], [4751, 730]],
+    bottom: [[0, 500], [60, 360], [150, 262], [400, 218], [895, 182], [2300, 168], [3785, 182], [4300, 232], [4500, 292], [4660, 400], [4751, 520]],
+    width: [[0, 400], [40, 620], [120, 775], [250, 875], [450, 935], [700, 955], [1300, 960], [3500, 962], [4200, 955], [4450, 930], [4620, 875], [4710, 800], [4751, 700]],
+    roof: [[0, 320], [150, 660], [700, 750], [1150, 770], [1700, 690], [2500, 655], [3300, 655], [3900, 668], [4460, 690], [4620, 660], [4751, 520]],
+    cowl: 1150,
+    glassEnd: 4430,
+    hood: [270, 1150],
+    deck: { from: 3350, corner: 4560, above: 600, angle: 72 },
+    port: [4590, 985],
+    doors: [1330, 2500, 3390],
+    windows: [1900, 4230],
+    lamp: [440, 640, 660],
+    intake: [600, 380, 440],
+    rim: 0.7,
   },
 };
 
@@ -294,6 +307,7 @@ function smoothCurve(points) {
 
 const SUB = 2; // points of a section between two of its control points
 const SHOULDER = 4 * SUB; // index of the shoulder: above it, the glass or the hood
+const CROWN = 6 * SUB; // index of the top of the front wings: the hood is inside
 const add = (a, b) => [a[0] + b[0], a[1] + b[1], a[2] + b[2]];
 const sub = (a, b) => [a[0] - b[0], a[1] - b[1], a[2] - b[2]];
 const mul = (a, k) => [a[0] * k, a[1] * k, a[2] * k];
@@ -333,9 +347,17 @@ function carModel(body) {
   if (MODEL_CACHE.has(key)) return MODEL_CACHE.get(key);
   const spec = MODELS[key];
   const f = {};
-  for (const k of ["top", "belt", "bottom", "width", "roof"]) f[k] = smoothCurve(spec[k]);
+  for (const k of ["top", "crown", "belt", "bottom", "width", "roof"]) f[k] = smoothCurve(spec[k]);
+  const smoothstep = (a, b, x) => {
+    const t = Math.min(1, Math.max(0, (x - a) / (b - a)));
+    return t * t * (3 - 2 * t);
+  };
   const sections = new Map();
-  /** Points [half width, height] of the section at x, from the bottom to the roof centre. */
+  /**
+   * Points [half width, height] of the section at x, from the bottom to the
+   * centre of the top. In front of the windscreen the wings rise above the
+   * hood (their crown); further back the top is the glass house.
+   */
   const section = (x) => {
     const k = Math.round(x);
     if (sections.has(k)) return sections.get(k);
@@ -346,17 +368,29 @@ function carModel(body) {
     const rw = Math.min(f.roof(k), w * 0.95);
     const hs = zs - zb;
     const hu = zt - zs;
-    const ws = w * 0.955;
-    const pts = spline([
-      [w * 0.86, zb],
-      [w * 0.975, zb + 0.12 * hs],
-      [w, zb + 0.5 * hs],
-      [w * 0.985, zb + 0.86 * hs],
-      [ws, zs],
+    const ws = w * 0.94;
+    const hood = 1 - smoothstep(spec.cowl - 140, spec.cowl + 220, k);
+    const crown = Math.max(zt + 8, f.crown(Math.min(k, spec.cowl + 175)));
+    const glass = [
       [ws + (rw - ws) * 0.55, zs + 0.42 * hu],
       [rw, zt - 0.1 * hu],
       [rw * 0.55, zt - 0.015 * hu],
       [0, zt],
+    ];
+    const wings = [
+      [w * 0.885, zs + 0.7 * (crown - zs)],
+      [w * 0.74, crown],
+      [w * 0.42, zt + 0.12 * (crown - zt)],
+      [0, zt],
+    ];
+    const upper = glass.map((g, i) => [g[0] + (wings[i][0] - g[0]) * hood, g[1] + (wings[i][1] - g[1]) * hood]);
+    const pts = spline([
+      [w * 0.86, zb],
+      [w * 0.968, zb + 0.1 * hs],
+      [w, zb + 0.46 * hs],
+      [w * 0.982, zb + 0.82 * hs],
+      [ws, zs],
+      ...upper,
     ]);
     sections.set(k, pts);
     return pts;
@@ -442,10 +476,10 @@ function hinge(p, [hx, hz], deg) {
   return [hx + dx * Math.cos(a) - dz * Math.sin(a), p[1], hz + dx * Math.sin(a) + dz * Math.cos(a)];
 }
 
-const CAMERAS = {
-  front: { az: 40, el: 13, end: -1 },
+export const CAMERAS = {
+  front: { az: 18, el: 3, end: -1, dist: 14000 },
   side: { az: 0, el: 5, end: -1 },
-  rear: { az: 42, el: 15, end: 1 },
+  rear: { az: 38, el: 9, end: 1, dist: 14000 },
 };
 
 function camera(m, name) {
@@ -454,7 +488,7 @@ function camera(m, name) {
   const e = (c.el * Math.PI) / 180;
   const target = [m.length / 2, 0, 640];
   const toEye = [c.end * Math.sin(a) * Math.cos(e), -Math.cos(a) * Math.cos(e), Math.sin(e)];
-  const eye = add(target, mul(toEye, 16000));
+  const eye = add(target, mul(toEye, c.dist || 16000));
   const fwd = mul(toEye, -1);
   const right = unit(cross(fwd, [0, 0, 1]));
   const up = cross(right, fwd);
@@ -491,8 +525,8 @@ function shade(base, n, view, material) {
   const sky = 0.5 + 0.5 * n[2];
   const spec = Math.max(0, dot(r, KEY_LIGHT)) ** 60;
   if (material === "glass") {
-    const k = 0.03 + 0.3 * (1 - ndv) ** 4;
-    return base.map((c) => c * (0.5 + 0.5 * sky) + env * k * 0.4 + spec * 0.12);
+    const k = 0.04 + 0.5 * (1 - ndv) ** 3;
+    return base.map((c) => c * (0.5 + 0.5 * sky) + env * k * 0.3 + spec * 0.12);
   }
   if (material === "matte") return base.map((c) => c * (0.25 + 0.5 * diffuse + 0.25 * sky));
   const fres = 0.05 + 0.5 * (1 - ndv) ** 4;
@@ -529,14 +563,20 @@ function carDrawing(body, color, view) {
   const at = (i, j, side) => [xs[i], side * secs[i][j][0], secs[i][j][1]];
   const frunkHinge = [m.hood[1], m.f.top(m.hood[1])];
   const deckHinge = [m.deck.from, m.f.top(m.deck.from)];
-  const inFrunk = (c, j) => j >= SHOULDER && c[0] > m.hood[0] && c[0] < m.hood[1];
-  const inDeck = (c, j) => (j >= SHOULDER && c[0] > m.deck.from) || (c[0] > m.deck.corner && c[2] > m.deck.above);
+  const inFrunk = (c, j) => j >= CROWN && c[0] > m.hood[0] && c[0] < m.hood[1];
+  // The trunk lid (or tailgate) is the top between the C pillars, then all of
+  // the back above the lights.
+  const deckEdge = (x) => (x < m.glassEnd ? CROWN : SHOULDER);
+  const inDeck = (c, j) => (c[0] > m.deck.from && j >= deckEdge(c[0])) || (c[0] > m.deck.corner && c[2] > m.deck.above);
 
   // The holes under the lids, one shape each, behind everything that is in front of them.
   const holes = { "h-f": { depth: -Infinity, parts: [], fill: DARK, cls: "o-f" }, "h-t": { depth: -Infinity, parts: [], fill: DARK, cls: "o-t" } };
   const addFace = (pts, j) => {
     const c = center(pts);
-    const glass = j >= SHOULDER && c[0] > m.cowl && c[0] < m.glassEnd;
+    // Windscreen, roof and rear window are glass, and so are the A pillars;
+    // further back the sides of the glass house are paint (roof rails and
+    // C pillars), with the side windows drawn on them.
+    const glass = j >= SHOULDER && c[0] > m.cowl && c[0] < m.glassEnd && (j >= CROWN || c[0] < m.windows[0]);
     const n = outerNormal(m, pts);
     const lid = inFrunk(c, j) ? "f" : inDeck(c, j) ? "t" : "";
     const material = glass ? "glass" : "paint";
@@ -586,7 +626,7 @@ function carDrawing(body, color, view) {
 
   // Mirrors: a small rounded wing at the base of the A pillar.
   for (const side of [-1, 1]) {
-    const x0 = m.cowl + 120;
+    const x0 = m.doors[0] + 120;
     const z0 = m.f.belt(x0) + 55;
     const y0 = m.sideY(x0, z0) - 20;
     const ring = (out, s) =>
@@ -603,8 +643,7 @@ function carDrawing(body, color, view) {
         const mid = [x0 + 40 * 0.5, side * (y0 + 105), z0];
         if (dot(n, sub(c, mid)) < 0) n = mul(n, -1);
         if (!visible(n, c)) continue;
-        const dark = k >= 2 && k <= 5 ? 0.5 : 1;
-        items.push({ depth: raw(c)[2], pts: pts.map(raw), fill: toHex(shade(paint.map((v) => v * dark), n, viewDir(c), "paint")) });
+        items.push({ depth: raw(c)[2], pts: pts.map(raw), fill: toHex(shade(r === 0 ? toLinear("#202226") : paint, n, viewDir(c), "paint")) });
       }
     }
   }
@@ -620,7 +659,7 @@ function carDrawing(body, color, view) {
       const n = outerNormal(m, pts);
       const c = center(pts);
       if (!visible(n, c)) continue;
-      items.push({ depth: raw(c)[2] - BIAS, pts: pts.map(raw), ...opts, decal: true });
+      items.push({ depth: raw(c)[2] - BIAS - (opts.lift || 0), pts: pts.map(raw), ...opts, decal: true });
     }
   };
   const line = (points, opts) => {
@@ -638,7 +677,7 @@ function carDrawing(body, color, view) {
         const n = unit(sub(q, insidePoint(m, q)));
         const nn = side === 1 ? mirrorY(n) : n;
         if (opts.top ? false : !visible(nn, c)) continue;
-        items.push({ depth: raw(c)[2] - BIAS, pts: [raw(a), raw(b)], line: true, ...opts });
+        items.push({ depth: raw(c)[2] - BIAS - (opts.lift || 0), pts: [raw(a), raw(b)], line: true, ...opts });
       }
     }
   };
@@ -650,7 +689,7 @@ function carDrawing(body, color, view) {
   const seamLight = { stroke: "rgba(255,255,255,.10)", width: 1 };
 
   // Wheel arches.
-  const archR = m.wheel + 58;
+  const archR = m.wheel + 44;
   for (const ax of m.axles) {
     const pts = [];
     const zFloor = (x) => bottom(x) + 6;
@@ -683,32 +722,74 @@ function carDrawing(body, color, view) {
     decal([["s", hx, hz + 14], ["s", hx + 170, hz + 14], ["s", hx + 170, hz - 10], ["s", hx, hz - 10]], { fill: "rgba(0,0,0,.22)" });
   }
 
+  // Side windows: a black frame (B pillar, trim) and the glass in it, from the
+  // front door to the point of the rear quarter window.
+  const lo = SHOULDER + 0.1;
+  const hi = CROWN - 0.28;
+  const tip = m.windows[1];
+  const dlo = (front, back, inset, rear = true) => {
+    const a = lo + inset * 1.2;
+    const b = hi - inset;
+    const pts = sample(front, back, 10, (x) => ["j", x, a]);
+    if (rear) {
+      const top = back - 330;
+      pts.push(...sample(0, 1, 8, (t) => ["j", back - (back - top) * t, a + (b - a) * (1 - (1 - t) ** 2)]).slice(1));
+      pts.push(...sample(top, front, 10, (x) => ["j", x, b]).slice(1));
+    } else pts.push(...sample(back, front, 10, (x) => ["j", x, b]));
+    return pts;
+  };
+  decal(dlo(m.doors[0] + 20, tip, 0), { fill: "#0b0c0e", mirror: true });
+  const glassPane = { fill: "url(#td3-glass)", stroke: "rgba(255,255,255,.08)", width: 0.8, mirror: true, lift: 30 };
+  decal(dlo(m.doors[0] + 50, m.doors[1] - 45, 0.1, false), glassPane);
+  decal(dlo(m.doors[1] + 50, m.doors[2] - 10, 0.1, false), glassPane);
+  decal(dlo(m.doors[2] + 25, tip - 45, 0.1), glassPane);
+
   // Frunk and trunk seams (they go away when the lid opens).
   const lidSeam = { ...seam, top: true };
-  line(sample(SHOULDER, J - 1, 8, (j) => ["j", m.hood[0], j]), { ...lidSeam, mirror: true, cls: "c-f" });
-  line(sample(m.hood[0], m.hood[1] - 20, 12, (x) => ["j", x, SHOULDER]), { ...lidSeam, mirror: true, cls: "c-f" });
-  line(sample(SHOULDER, J - 1, 8, (j) => ["j", m.deck.from, j]), { ...lidSeam, mirror: true, cls: "c-t" });
-  line(sample(m.deck.from, m.deck.corner, 12, (x) => ["j", x, SHOULDER]), { ...lidSeam, mirror: true, cls: "c-t" });
+  line(sample(CROWN, J - 1, 8, (j) => ["j", m.hood[0], j]), { ...lidSeam, mirror: true, cls: "c-f" });
+  line(sample(m.hood[0], m.hood[1] - 20, 12, (x) => ["j", x, CROWN]), { ...lidSeam, mirror: true, cls: "c-f" });
+  line(sample(deckEdge(m.deck.from + 1), J - 1, 8, (j) => ["j", m.deck.from, j]), { ...lidSeam, mirror: true, cls: "c-t" });
+  line(sample(m.deck.from, m.deck.corner, 16, (x) => ["j", x, deckEdge(x)]), { ...lidSeam, mirror: true, cls: "c-t" });
   line(sample(m.f.belt(m.deck.corner), m.deck.above, 5, (z) => ["s", m.deck.corner, z]), { ...lidSeam, mirror: true, cls: "c-t" });
 
   // Lights.
   const hz = m.f.belt(60);
+  const lamp = m.lamp;
+  const fb = (x) => m.f.belt(x);
   decal(
-    [["f", -470, hz - 44], ["f", -640, hz - 30], ["s", 110, m.f.belt(110) - 18], ["s", 260, m.f.belt(260) - 4], ["s", 380, m.f.belt(380) - 2], ["s", 360, m.f.belt(360) - 34], ["s", 180, m.f.belt(180) - 62], ["f", -650, hz - 92], ["f", -480, hz - 96]],
-    { fill: "#16191e", stroke: "rgba(255,255,255,.28)", width: 1, mirror: true },
+    [
+      ["f", -lamp[0], hz + 6],
+      ["f", -lamp[1], hz + 26],
+      ["s", 150, fb(150) + 22],
+      ["s", 330, fb(330) + 22],
+      ["s", lamp[2] - 120, fb(lamp[2] - 120) + 14],
+      ["s", lamp[2], fb(lamp[2])],
+      ["s", lamp[2] - 90, fb(lamp[2] - 90) - 22],
+      ["s", 380, fb(380) - 40],
+      ["s", 200, fb(200) - 62],
+      ["f", -lamp[1] - 20, hz - 70],
+      ["f", -lamp[0] - 70, hz - 58],
+    ],
+    { fill: "#121418", stroke: "rgba(255,255,255,.3)", width: 1, mirror: true, lift: 260 },
   );
-  line([["f", -480, hz - 50], ["f", -640, hz - 38], ["s", 110, m.f.belt(110) - 26], ["s", 250, m.f.belt(250) - 12], ["s", 370, m.f.belt(370) - 8]], {
+  line([["f", -lamp[0] - 20, hz - 2], ["f", -lamp[1], hz + 14], ["s", 150, fb(150) + 10], ["s", 330, fb(330) + 10], ["s", lamp[2] - 130, fb(lamp[2] - 130) + 2]], {
     stroke: "#f2f8ff",
     width: 2,
     mirror: true,
+    lift: 300,
   });
-  decal([["f", -480, m.f.bottom(0) + 50], ["f", 480, m.f.bottom(0) + 50], ["f", 520, m.f.bottom(0) + 105], ["f", -520, m.f.bottom(0) + 105]], { fill: "#0d0f12" });
+  decal([["s", 250, fb(250) - 22], ["s", 380, fb(380) - 14], ["s", 360, fb(360) - 38], ["s", 240, fb(240) - 50]], { fill: "#3a3f47", mirror: true, lift: 300 });
+  const ib = m.intake;
+  decal(
+    [["f", -ib[0], ib[2]], ["f", ib[0], ib[2]], ["f", ib[0] + 40, ib[1] + 18], ["f", ib[0] + 10, ib[1]], ["f", -ib[0] - 10, ib[1]], ["f", -ib[0] - 40, ib[1] + 18]],
+    { fill: "#0d0f12" },
+  );
   const tb = (x) => m.f.belt(x);
   const tt = m.f.top(L) - 24;
   const wr = m.f.width(L);
   decal(
     [["s", L - 420, tb(L - 420) - 28], ["s", L - 220, tb(L - 220) - 22], ["s", L - 60, tb(L - 60) - 26], ["r", -wr * 0.86, tt], ["r", -wr * 0.5, tt - 8], ["r", -wr * 0.5, tt - 70], ["r", -wr * 0.86, tt - 78], ["s", L - 90, tb(L - 90) - 92], ["s", L - 240, tb(L - 240) - 86], ["s", L - 430, tb(L - 430) - 62]],
-    { fill: "#6e0910", stroke: "#e0333b", width: 1.5, mirror: true },
+    { fill: "#6e0910", stroke: "#e0333b", width: 1.5, mirror: true, lift: 320 },
   );
   decal([["r", -wr * 0.8, m.f.bottom(L) + 40], ["r", wr * 0.8, m.f.bottom(L) + 40], ["r", wr * 0.85, m.f.bottom(L) + 130], ["r", -wr * 0.85, m.f.bottom(L) + 130]], { fill: "#0d0f12" });
 
@@ -761,19 +842,39 @@ function carDrawing(body, color, view) {
       const face = near ? out : inn;
       parts.push({ pts: face.map(raw), fill: "#121316" });
       if (near) {
-        const rimR = m.wheel * 0.68;
+        // Rim: dark barrel, five double spokes, a bright lip and the hub.
+        const rimR = m.wheel * m.rim;
         const y = yOut + side * 4;
-        parts.push({ pts: circle(y, rimR).map(raw), fill: "#2a2d32" });
-        parts.push({ pts: circle(y, rimR * 0.97).map(raw), fill: "none", stroke: "#b9bfc6", width: 1.5 });
-        for (let s = 0; s < 5; s++) {
-          const a = (s / 5) * 2 * Math.PI + 0.3;
-          const pt = (ang, r) => [ax + r * Math.cos(ang), y + side * 2, m.wheel + r * Math.sin(ang)];
-          const spoke = [pt(a - 0.2, rimR * 0.22), pt(a - 0.12, rimR * 0.93), pt(a + 0.12, rimR * 0.93), pt(a + 0.2, rimR * 0.22)];
-          parts.push({ pts: spoke.map(raw), fill: "#8d939a" });
+        const pt = (ang, r, dy = 0) => [ax + r * Math.cos(ang), y + side * dy, m.wheel + r * Math.sin(ang)];
+        parts.push({ pts: circle(y, rimR).map(raw), fill: "#1f2226" });
+        for (let s = 0; s < 10; s++) {
+          const a = (Math.floor(s / 2) / 5) * 2 * Math.PI + (s % 2 ? 0.17 : -0.17) + 0.3;
+          const lean = s % 2 ? 0.1 : -0.1;
+          const spoke = [pt(a - 0.09, rimR * 0.26, 10), pt(a - 0.05 + lean, rimR * 0.95, 4), pt(a + 0.05 + lean, rimR * 0.95, 4), pt(a + 0.09, rimR * 0.26, 10)];
+          const lit = Math.cos(a + 2.2) * 0.5 + 0.5;
+          parts.push({ pts: spoke.map(raw), fill: toHex(toLinear("#b8bec5").map((v) => v * (0.55 + 0.45 * lit))) });
         }
-        parts.push({ pts: circle(y + side * 3, rimR * 0.24, 16).map(raw), fill: "#3b3f45", stroke: "#a3a9b0", width: 1 });
+        parts.push({ pts: circle(y, rimR).map(raw), fill: "none", stroke: "#cfd4da", width: 1.6 });
+        parts.push({ pts: circle(y, rimR * 0.93).map(raw), fill: "none", stroke: "rgba(0,0,0,.5)", width: 1 });
+        parts.push({ pts: circle(y + side * 12, rimR * 0.27, 18).map(raw), fill: "#9aa0a8" });
+        parts.push({ pts: circle(y + side * 14, rimR * 0.15, 14).map(raw), fill: "#2b2e33" });
       }
-      wheels.push({ near, parts });
+      // A near wheel shows only through its arch and below the body.
+      let clip = null;
+      if (near) {
+        const arc = sample(0, 24, 24, (k) => {
+          const a = Math.PI - (Math.PI * k) / 24;
+          const q = surfacePoint(m, ["s", ax + archR * Math.cos(a), m.wheel + archR * Math.sin(a)]);
+          return side === 1 ? mirrorY(q) : q;
+        });
+        const yg = side * (m.track / 2 + m.tread);
+        const low = (x) => {
+          const q = surfacePoint(m, ["s", x, bottom(x) + 10]);
+          return side === 1 ? mirrorY(q) : q;
+        };
+        clip = [[ax - archR, yg, -60], low(ax - archR), ...arc, low(ax + archR), [ax + archR, yg, -60]].map(raw);
+      }
+      wheels.push({ near, parts, clip });
     }
   }
 
@@ -783,9 +884,9 @@ function carDrawing(body, color, view) {
   for (let k = 0; k <= 16; k++) {
     const t = k / 16;
     const u = 1 - t;
-    const P1 = add(p0, [60, -320, -40]);
-    const P2 = add(p0, [260, -700, -pz + 40]);
-    const P3 = [px + 640, p0[1] - 1300, 0];
+    const P1 = add(p0, [-20, -300, -60]);
+    const P2 = add(p0, [-120, -620, -pz + 60]);
+    const P3 = [px - 320, p0[1] - 1000, 0];
     cable.push(add(add(mul(p0, u * u * u), mul(P1, 3 * u * u * t)), add(mul(P2, 3 * u * t * t), mul(P3, t * t * t))));
   }
 
@@ -837,10 +938,15 @@ function carDrawing(body, color, view) {
     }, 0)) / 2;
   const kept = items.filter((it) => it.decal || it.line || !it.pts || area(it.pts) > 0.8);
   kept.sort((a, b) => b.depth - a.depth);
+  const clipId = `td3-${m.key}-${view}`;
   const wheelSvg = (near) =>
     wheels
       .filter((w) => w.near === near)
-      .map((w) => w.parts.map(draw).join(""))
+      .map((w, i) =>
+        w.clip
+          ? `<clipPath id="${clipId}-${i}"><path d="${d(w.clip)}"/></clipPath><g clip-path="url(#${clipId}-${i})">${w.parts.map(draw).join("")}</g>`
+          : w.parts.map(draw).join(""),
+      )
       .join("");
   const spot = (p) => {
     const q = raw(p);
@@ -866,6 +972,12 @@ function carDrawing(body, color, view) {
   return result;
 }
 
+/** Forget the drawings made so far (after changing MODELS or CAMERAS). */
+export function clearDrawings() {
+  DRAWING_CACHE.clear();
+  MODEL_CACHE.clear();
+}
+
 /** SVG of a drawn car, with its open parts: { html, spots } (spots in percent). */
 export function drawnCar(body, color, view, state = {}) {
   const { svg, spots } = carDrawing(body, color, view);
@@ -882,7 +994,8 @@ export function drawnCar(body, color, view, state = {}) {
   return {
     html:
       `<svg class="${cls}" viewBox="0 0 800 400" xmlns="http://www.w3.org/2000/svg" role="img">` +
-      `<defs><filter id="td3-blur" x="-20%" y="-50%" width="140%" height="200%"><feGaussianBlur stdDeviation="11"/></filter></defs>` +
+      `<defs><filter id="td3-blur" x="-20%" y="-50%" width="140%" height="200%"><feGaussianBlur stdDeviation="11"/></filter>` +
+      `<linearGradient id="td3-glass" x1="0" y1="0" x2=".25" y2="1"><stop offset="0" stop-color="#6c737c"/><stop offset=".45" stop-color="#363b42"/><stop offset="1" stop-color="#16181b"/></linearGradient></defs>` +
       svg +
       `</svg>`,
     spots,
