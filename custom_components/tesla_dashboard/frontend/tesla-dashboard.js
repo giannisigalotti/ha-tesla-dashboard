@@ -221,6 +221,16 @@ const CAR_FRAMES = {
   top: { place: [75, 20, 650, 360], box: [0, 0, 482, 242], matrix: [0, -1, 1, 0, -53, 266] },
 };
 
+/** Seats of the top view, in art coordinates; cx is the car's centre line (148 for the 3, 138 for the Y). */
+const seatSpots = (cx) => ({
+  seat_heater_front_left: [cx - 32, 251],
+  seat_heater_front_right: [cx + 32, 251],
+  seat_heater_rear_left: [cx - 41, 352],
+  seat_heater_rear_center: [cx, 352],
+  seat_heater_rear_right: [cx + 41, 352],
+});
+const SEAT_ROLES = Object.keys(seatSpots(0));
+
 /** Marks of each view, in the coordinates of its art: [x, y]. */
 const CAR_SPOTS = {
   threeQuarter: {
@@ -229,8 +239,8 @@ const CAR_SPOTS = {
   },
   top: {
     // The marks of the lids sit on the edge of the car, so their labels do not cover the openings.
-    model_3: { frunk: [236, 150], trunk: [236, 440], port: [80, 468] },
-    model_y: { frunk: [236, 150], trunk: [236, 440], port: [80, 468] },
+    model_3: { frunk: [236, 150], trunk: [236, 440], port: [80, 468], ...seatSpots(148) },
+    model_y: { frunk: [236, 150], trunk: [236, 440], port: [80, 468], ...seatSpots(138) },
   },
 };
 
@@ -1064,18 +1074,20 @@ export function studioCard(ctx) {
   // Climate view ----------------------------------------------------------
   const unit = (hass.config && hass.config.unit_system && hass.config.unit_system.temperature) || "°C";
   const targetTemp = climate ? parseFloat(climate.attributes.temperature) : NaN;
-  const seat = (key, role) => {
+  const seat = (key, role, at = "") => {
     const seatState = st(role);
     if (!seatState) return `<div class="seat none" data-k="${key}"></div>`;
     const raw = String(seatState.state).toLowerCase();
     const level = SEAT_LEVELS[raw] ?? 0;
     return (
-      `<div class="seat press lv${level}${raw.startsWith("auto") ? " auto" : ""}${busy(role)}" data-k="${key}"${act(`select:${E[role]}`)}>` +
+      `<div class="seat press lv${level}${raw.startsWith("auto") ? " auto" : ""}${busy(role)}" data-k="${key}"${at ? ` style="${at}"` : ""}${act(`select:${E[role]}`)}>` +
       mdi("mdi:car-seat-heater") +
       `<div class="lv"><i></i><i></i><i></i></div></div>`
     );
   };
-  const hasSeats = ["seat_heater_front_left", "seat_heater_front_right", "seat_heater_rear_left", "seat_heater_rear_center", "seat_heater_rear_right"].some((r) => E[r]);
+  const hasSeats = SEAT_ROLES.some((r) => E[r]);
+  // With our own drawing the seats are controlled on the car seen from above, like in the photo style.
+  const onCar = Boolean(hasSeats && ctx.drawn);
   const climateView =
     header("t-hd", T.climate) +
     `<div class="temps" data-k="t-temps"><span>${T.inside} <b>${esc(fmt("inside_temperature") || "–")}</b></span>` +
@@ -1087,7 +1099,8 @@ export function studioCard(ctx) {
         `<div class="step press${busy("climate")}" data-act="temp:+">${mdi("mdi:chevron-right")}</div></div>` +
         `<div class="power press${climateOn ? " on" : ""}${busy("climate")}" data-k="t-power"${act(toggle("climate"))}>${mdi("mdi:power")}</div>`
       : "") +
-    (hasSeats
+    (onCar ? carPicture("t-car", "climate", (P) => SEAT_ROLES.map((r, i) => seat(`t-s${i + 1}`, r, P.place(P.spots[r]))).join("")) : "") +
+    (hasSeats && !onCar
       ? `<div class="seats" data-k="t-seats"><small>${U.seats}</small>` +
         `<div class="srow">${seat("t-s1", "seat_heater_front_left")}${seat("t-s2", "seat_heater_front_right")}</div>` +
         `<div class="srow">${seat("t-s3", "seat_heater_rear_left")}${seat("t-s4", "seat_heater_rear_center")}${seat("t-s5", "seat_heater_rear_right")}</div></div>`
@@ -1209,6 +1222,10 @@ const STUDIO_CSS = `
   .st .srow { display: flex; justify-content: space-around; margin-top: 8px; }
   .st .seat { display: flex; flex-direction: column; align-items: center; gap: 4px; padding: 6px 10px; border-radius: 12px; cursor: pointer; color: #8e8f93; }
   .st .seat.none { visibility: hidden; }
+  .st .car .seat { position: absolute; transform: translate(-50%, -50%); padding: 3px 4px; gap: 2px; border-radius: 9px; background: rgba(18,19,22,.66); backdrop-filter: blur(4px); }
+  .st .car .seat ha-icon { --mdc-icon-size: 17px; }
+  .st .car .seat .lv { gap: 2px; }
+  .st .car .seat .lv i { width: 5px; height: 2px; }
   .st .seat ha-icon { --mdc-icon-size: 28px; transition: color .3s; }
   .st .seat .lv { display: flex; gap: 3px; }
   .st .seat .lv i { width: 7px; height: 3px; border-radius: 2px; background: #3a3b3e; transition: background .3s; }
@@ -1486,6 +1503,7 @@ class TeslaDashboardCard extends HTMLElement {
         U: STUDIO_TEXT[lang],
         L: strings(hass),
         name: this._config.name || v.name,
+        drawn,
         picture,
       });
     } else {
