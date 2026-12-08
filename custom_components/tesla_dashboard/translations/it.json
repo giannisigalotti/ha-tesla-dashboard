@@ -1,0 +1,59 @@
+{
+  "config": {
+    "step": {
+      "user": {
+        "title": "Tesla Dashboard",
+        "description": "Scegli l'auto e l'integrazione da cui leggere i dati. Compaiono le auto di Tesla Fleet, Teslemetry, Tessie e Tesla Custom Integration già configurate.",
+        "data": {
+          "vehicle": "Auto"
+        }
+      },
+      "appearance": {
+        "title": "{name}",
+        "description": "Disegno e colore con cui l'auto compare nella dashboard.",
+        "data": {
+          "body": "Disegno",
+          "color": "Colore"
+        }
+      }
+    },
+    "abort": {
+      "no_vehicles": "Nessuna auto disponibile. Configura prima Tesla Fleet, Teslemetry, Tessie o Tesla Custom Integration, oppure tutte le auto sono già state aggiunte.",
+      "already_configured": "Questa auto è già configurata con questa integrazione."
+    }
+  },
+  "options": {
+    "step": {
+      "init": {
+        "title": "Tesla Dashboard",
+        "data": {
+          "body": "Disegno",
+          "color": "Colore"
+        }
+      }
+    }
+  },
+  "selector": {
+    "body": {
+      "options": {
+        "model_3": "Model 3 (berlina)",
+        "model_y": "Model Y (SUV)"
+      }
+    },
+    "color": {
+      "options": {
+        "white": "Bianco",
+        "black": "Nero",
+        "silver": "Argento",
+        "grey": "Grigio",
+        "blue": "Blu",
+        "red": "Rosso"
+      }
+    }
+  },
+  "exceptions": {
+    "vehicle_not_found": {
+      "message": "Auto non trovata nell'integrazione {source}."
+    }
+  }
+}
