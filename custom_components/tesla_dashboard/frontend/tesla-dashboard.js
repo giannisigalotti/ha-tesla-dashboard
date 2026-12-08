@@ -1046,14 +1046,14 @@ export function studioCard(ctx) {
   const batColor = pct == null ? "#5c5e62" : pct <= 10 ? "#e82127" : pct <= 20 ? "#f5a623" : s.charging ? "#30d158" : "#e6e6e6";
 
   const batteryBar = (key, big = false) =>
-    `<div class="bat${big ? " big" : ""}${s.charging ? " charging" : ""}" data-k="${key}"${act(E.battery_level ? `more:${E.battery_level}` : "")}>` +
+    `<div class="bat${big ? " full" : ""}${s.charging ? " charging" : ""}" data-k="${key}"${act(E.battery_level ? `more:${E.battery_level}` : "")}>` +
     `<div class="fill" style="width:${pct ?? 0}%;background:${batColor}"></div>` +
     (big && s.limit != null ? `<div class="lim" style="left:${s.limit}%"></div>` : "") +
     `</div>`;
 
   const header = (key, title) =>
     `<div class="hd" data-k="${key}"><div class="back press" data-act="view:main">${mdi("mdi:chevron-left")}</div>` +
-    `<div class="title">${esc(title)}</div><div class="back ghost"></div></div>`;
+    `<div class="htitle">${esc(title)}</div><div class="back ghost"></div></div>`;
 
   const hotspot = (key, where, label, on, cls = "") =>
     `<div class="hs${on ? " on" : ""}${cls}" data-k="${key}" style="${spot(where)}"><i></i><span>${esc(label)}</span></div>`;
@@ -1072,7 +1072,7 @@ export function studioCard(ctx) {
       ? U.plugged
       : U.portOpen;
   const portSpot = (key) =>
-    hotspot(key, spots.port, portLabel, s.port || s.plugged || s.charging, " right" + (s.charging ? " green" : s.plugged ? " cyan" : ""));
+    hotspot(key, spots.port, portLabel, s.port || s.plugged || s.charging, " right" + (s.charging ? " green" : s.plugged ? " plug" : ""));
   const openingSpots = (prefix) =>
     hotspot(`${prefix}-hs-frunk`, spots.frunk, U.frunkOpen, s.frunk, " left" + busy("frunk")) +
     hotspot(`${prefix}-hs-trunk`, spots.trunk, U.trunkOpen, s.trunk && !(s.port || s.plugged || s.charging), " right" + busy("trunk")) +
@@ -1123,7 +1123,7 @@ export function studioCard(ctx) {
     round("m-port", mdi("mdi:ev-plug-tesla"), "view:charger", s.port || s.charging ? " active" : "") +
     (E.frunk ? round("m-frunk", ICONS.frunk(s.frunk), toggle("frunk"), (s.frunk ? " active" : "") + busy("frunk")) : "") +
     `</div>` +
-    `<div class="menu" data-k="m-menu">` +
+    `<div class="mlist" data-k="m-menu">` +
     menuRow("m-controls", "mdi:car-outline", T.controls, "", "view:controls") +
     menuRow("m-climate", "mdi:fan", T.climate, climateSub, "view:climate", climateOn ? " on" : "") +
     menuRow("m-charge", "mdi:lightning-bolt-outline", U.charge, chargeSub, "view:charger", s.charging ? " on" : "") +
@@ -1163,7 +1163,7 @@ export function studioCard(ctx) {
   // Controls view ---------------------------------------------------------
   const pill = (key, role, where, cls) =>
     E[role]
-      ? `<div class="pill press${cls}${busy(role)}" data-k="${key}" style="${spot(where)}"${act(toggle(role))}>` +
+      ? `<div class="lidpill press${cls}${busy(role)}" data-k="${key}" style="${spot(where)}"${act(toggle(role))}>` +
         `<small>${role === "frunk" ? U.frunk : U.trunk}</small>${st(role) && st(role).state === "open" ? T.close : T.open}</div>`
       : "";
   const tile = (key, iconHtml, labelText, action, cls = "") =>
@@ -1245,9 +1245,9 @@ const STUDIO_CSS = `
   .st .bat { position: relative; width: 44px; height: 14px; border: 1.5px solid #8e8f93; border-radius: 4px; padding: 1.5px; box-sizing: border-box; cursor: pointer; }
   .st .bat::after { content: ""; position: absolute; right: -4.5px; top: 3.5px; width: 2.5px; height: 4px; background: #8e8f93; border-radius: 0 1px 1px 0; }
   .st .bat .fill { height: 100%; border-radius: 1.5px; transition: width .8s ease, background .4s; max-width: 100%; }
-  .st .bat.big { width: 100%; height: 22px; border-radius: 6px; margin: 8px 0 6px; }
-  .st .bat.big::after { display: none; }
-  .st .bat.big .fill { border-radius: 3px; }
+  .st .bat.full { width: 100%; height: 22px; border-radius: 6px; margin: 8px 0 6px; }
+  .st .bat.full::after { display: none; }
+  .st .bat.full .fill { border-radius: 3px; }
   .st .bat .lim { position: absolute; top: -4px; bottom: -4px; width: 2px; background: #fff; opacity: .7; }
   .st .bat.charging .fill { background-image: linear-gradient(90deg, transparent 0, rgba(255,255,255,.6) 50%, transparent 100%) !important;
     background-size: 40px 100%; background-repeat: no-repeat; animation: td-shine 1.8s linear infinite; }
@@ -1266,7 +1266,7 @@ const STUDIO_CSS = `
   .st .hs.right span { left: auto; right: -14px; translate: 0 0; }
   .st .hs.green i { background: #30d158; animation-name: td-ping-g; }
   .st .hs.green span { color: #30d158; }
-  .st .hs.cyan i { background: #64d2ff; }
+  .st .hs.plug i { background: #64d2ff; }
   @keyframes td-ping { 70% { box-shadow: 0 0 0 12px rgba(62,106,225,0); } 100% { box-shadow: 0 0 0 0 rgba(62,106,225,0); } }
   @keyframes td-ping-g { 0% { box-shadow: 0 0 0 0 rgba(48,209,88,.7); } 70% { box-shadow: 0 0 0 14px rgba(48,209,88,0); } 100% { box-shadow: 0 0 0 0 rgba(48,209,88,0); } }
   .st .rbs { display: flex; justify-content: space-around; margin: 0 0 14px; }
@@ -1283,7 +1283,7 @@ const STUDIO_CSS = `
   .st .ic.open .lid.front { transform: rotate(32deg); }
   .st .ic.open .lid.rear { transform: rotate(-38deg); }
   .st .ic .dash { stroke-dasharray: 2 2; }
-  .st .menu { border-top: 1px solid rgba(255,255,255,.08); }
+  .st .mlist { border-top: 1px solid rgba(255,255,255,.08); }
   .st .mr { display: flex; align-items: center; gap: 14px; padding: 13px 4px; border-bottom: 1px solid rgba(255,255,255,.08); cursor: pointer; transition: background .2s; }
   .st .mr:active { background: rgba(255,255,255,.05); scale: 1; }
   .st .mr > ha-icon:first-child { color: #d0d1d3; }
@@ -1292,7 +1292,7 @@ const STUDIO_CSS = `
   .st .mr small { display: block; color: #9b9ca0; font-size: 13px; margin-top: 2px; }
   .st .mr > ha-icon:last-child { color: #5c5e62; }
   .st .hd { display: flex; align-items: center; justify-content: space-between; margin-bottom: 4px; }
-  .st .hd .title { font-size: 18px; font-weight: 600; }
+  .st .hd .htitle { font-size: 18px; font-weight: 600; }
   .st .back { width: 36px; height: 36px; display: flex; align-items: center; justify-content: center; color: #d0d1d3; cursor: pointer; }
   .st .back.ghost { visibility: hidden; }
   .st .big-pct { display: flex; align-items: baseline; gap: 10px; }
@@ -1305,9 +1305,9 @@ const STUDIO_CSS = `
   .st input[type=range] { width: 100%; accent-color: #3e6ae1; }
   .st .wide { display: flex; align-items: center; justify-content: center; gap: 8px; margin-top: 12px; padding: 12px;
     border-radius: 12px; background: rgba(255,255,255,.08); cursor: pointer; font-size: 15px; }
-  .st .pill { position: absolute; translate: -50% -50%; background: rgba(255,255,255,.92); color: #171a20; border-radius: 16px;
+  .st .lidpill { position: absolute; translate: -50% -50%; background: rgba(255,255,255,.92); color: #171a20; border-radius: 16px;
     padding: 5px 14px; font-size: 13px; font-weight: 600; text-align: center; line-height: 1.15; cursor: pointer; box-shadow: 0 4px 14px rgba(0,0,0,.4); }
-  .st .pill small { display: block; font-size: 10px; font-weight: 500; color: #5c5e62; }
+  .st .lidpill small { display: block; font-size: 10px; font-weight: 500; color: #5c5e62; }
   .st .tiles { display: grid; grid-template-columns: repeat(auto-fit, minmax(92px, 1fr)); gap: 10px; margin-top: 8px; }
   .st .tile { display: flex; flex-direction: column; align-items: center; gap: 8px; padding: 14px 6px; border-radius: 14px;
     background: rgba(255,255,255,.05); color: #d0d1d3; font-size: 13px; cursor: pointer; transition: background .3s, color .3s, scale .12s; }

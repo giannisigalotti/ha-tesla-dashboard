@@ -2,6 +2,7 @@
 
 from __future__ import annotations
 
+import hashlib
 from pathlib import Path
 
 from homeassistant.components.frontend import add_extra_js_url
@@ -24,17 +25,19 @@ async def async_setup(hass: HomeAssistant, config: ConfigType) -> bool:
     """Register the WebSocket API and the dashboard card."""
     websocket.async_register(hass)
     integration = await async_get_integration(hass, DOMAIN)
+    path = Path(__file__).parent / "frontend" / FRONTEND_FILE
     await hass.http.async_register_static_paths(
-        [
-            StaticPathConfig(
-                FRONTEND_URL,
-                str(Path(__file__).parent / "frontend" / FRONTEND_FILE),
-                cache_headers=False,
-            )
-        ]
+        [StaticPathConfig(FRONTEND_URL, str(path), cache_headers=False)]
     )
-    add_extra_js_url(hass, f"{FRONTEND_URL}?v={integration.version}")
+    # The file fingerprint makes browsers load a new card after every update.
+    digest = await hass.async_add_executor_job(_fingerprint, path)
+    add_extra_js_url(hass, f"{FRONTEND_URL}?v={integration.version}-{digest}")
     return True
+
+
+def _fingerprint(path: Path) -> str:
+    """Short hash of a file."""
+    return hashlib.sha256(path.read_bytes()).hexdigest()[:8]
 
 
 async def async_setup_entry(hass: HomeAssistant, entry: ConfigEntry) -> bool:
