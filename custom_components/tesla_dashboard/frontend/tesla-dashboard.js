@@ -1416,28 +1416,14 @@ class TeslaDashboardCardEditor extends HTMLElement {
     return pickVehicle(this._vehicles || [], config.vehicle);
   }
 
-  _update() {
-    if (!this._hass || !this._config) return;
-    if (!this._form) {
-      this._form = document.createElement("ha-form");
-      this._form.addEventListener("value-changed", (ev) => this._changed(ev.detail.value));
-      this.appendChild(this._form);
-    }
-    const T = EDITOR_TEXT[(this._hass.language || "en").startsWith("it") ? "it" : "en"];
-    const cfg = this._config;
-    const v = this._vehicle(cfg);
-    const defaults = v ? buttonEntities(v, cfg.commands) : {};
-    const sources = v ? (v.sources || []).filter((s) => s.source !== v.source) : [];
-    const option = (value, label) => ({ value, label });
-    this._form.hass = this._hass;
-    this._form.data = {
-      ...cfg,
-      style: cfg.style || "default",
-      view: CARD_VIEWS[cfg.view] || "main",
-      commands: cfg.commands || "default",
-      buttons: { ...defaults, ...(cfg.buttons || {}) },
-    };
-    this._form.schema = [
+  /** Values of the first fields of the form (the ones that are not about the commands). */
+  _leadData(cfg) {
+    return { style: cfg.style || "default", view: CARD_VIEWS[cfg.view] || "main" };
+  }
+
+  /** The first fields of the form: the car, and what the card shows. */
+  _leadFields(T, option) {
+    return [
       {
         name: "vehicle",
         selector: { select: { mode: "dropdown", options: (this._vehicles || []).map((x) => option(x.entry_id, x.name)) } },
@@ -1466,6 +1452,31 @@ class TeslaDashboardCardEditor extends HTMLElement {
           },
         },
       },
+    ];
+  }
+
+  _update() {
+    if (!this._hass || !this._config) return;
+    if (!this._form) {
+      this._form = document.createElement("ha-form");
+      this._form.addEventListener("value-changed", (ev) => this._changed(ev.detail.value));
+      this.appendChild(this._form);
+    }
+    const T = EDITOR_TEXT[(this._hass.language || "en").startsWith("it") ? "it" : "en"];
+    const cfg = this._config;
+    const v = this._vehicle(cfg);
+    const defaults = v ? buttonEntities(v, cfg.commands) : {};
+    const sources = v ? (v.sources || []).filter((s) => s.source !== v.source) : [];
+    const option = (value, label) => ({ value, label });
+    this._form.hass = this._hass;
+    this._form.data = {
+      ...cfg,
+      ...this._leadData(cfg),
+      commands: cfg.commands || "default",
+      buttons: { ...defaults, ...(cfg.buttons || {}) },
+    };
+    this._form.schema = [
+      ...this._leadFields(T, option),
       ...(v
         ? [
             {
@@ -1493,7 +1504,7 @@ class TeslaDashboardCardEditor extends HTMLElement {
         : []),
     ];
     this._form.computeLabel = (s) => T.roles[s.name] || T[s.name] || s.name;
-    this._form.computeHelper = (s) => (s.name === "commands" ? T.buttonsHelp : undefined);
+    this._form.computeHelper = (s) => (s.name === "commands" ? T.buttonsHelp : s.name === "parts" ? T.partsHelp : undefined);
   }
 
   _changed(value) {
@@ -1531,15 +1542,15 @@ const DEFAULT_PARTS = ["heading", "card", "map"];
  * list of parts makes one section per car, a list of lists makes several
  * (for example [["heading", "card"], ["charge", "climate", "map"]]).
  */
-export function sectionCards(v, parts, L) {
+export function sectionCards(v, parts, L, extra = {}) {
   const cards = [];
   for (const part of [].concat(parts)) {
     if (part === "heading") {
       cards.push({ type: "heading", heading: v.name, heading_style: "title", icon: "mdi:car-electric" });
     } else if (part === "card") {
-      cards.push({ type: "custom:tesla-dashboard-card", vehicle: v.entry_id });
+      cards.push({ type: "custom:tesla-dashboard-card", vehicle: v.entry_id, ...extra });
     } else if (part === "charge" || part === "controls" || part === "climate") {
-      cards.push({ type: "custom:tesla-dashboard-card", vehicle: v.entry_id, view: part });
+      cards.push({ type: "custom:tesla-dashboard-card", vehicle: v.entry_id, view: part, ...extra });
     } else if (part === "map" && v.entities.location) {
       cards.push({
         type: "map",
@@ -1561,7 +1572,7 @@ export function vehicleSections(vehicles, L, config = {}) {
   const sections = [];
   for (const v of vehicles) {
     for (const group of groups) {
-      const cards = sectionCards(v, group, L);
+      const cards = sectionCards(v, group, L, config.commands ? { commands: config.commands } : {});
       if (!cards.length) continue;
       sections.push({ type: "grid", ...(span >= 1 && span <= 4 ? { column_span: span } : {}), cards });
     }
@@ -1631,46 +1642,21 @@ class TeslaSectionStrategy extends HTMLElement {
     const v = pickVehicle(vehicles, cfg.vehicle);
     if (!v) return { type: "grid", cards: [{ type: "markdown", content: L.noVehicle }] };
     const parts = Array.isArray(cfg.parts) && cfg.parts.length ? cfg.parts : DEFAULT_PARTS;
-    return { type: "grid", cards: sectionCards(v, parts, L) };
+    const extra = {};
+    if (cfg.commands) extra.commands = cfg.commands;
+    if (cfg.buttons && Object.keys(cfg.buttons).length) extra.buttons = cfg.buttons;
+    return { type: "grid", cards: sectionCards(v, parts, L, extra) };
   }
 }
 
-/** Editor of that section: which car and which parts, in which order. */
-class TeslaSectionEditor extends HTMLElement {
-  setConfig(config) {
-    this._config = config || {};
-    this._update();
+/** Editor of that section: the car, what to show and in which order, and where the commands come from. */
+class TeslaSectionEditor extends TeslaDashboardCardEditor {
+  _leadData(cfg) {
+    return { parts: cfg.parts || DEFAULT_PARTS };
   }
 
-  set hass(hass) {
-    this._hass = hass;
-    if (!this._vehicles) {
-      this._vehicles = [];
-      fetchVehicles(hass, true).then((v) => {
-        this._vehicles = v;
-        this._update();
-      });
-    }
-    this._update();
-  }
-
-  _update() {
-    if (!this._hass || !this._config) return;
-    if (!this._form) {
-      this._form = document.createElement("ha-form");
-      this._form.addEventListener("value-changed", (ev) => {
-        const cfg = { ...ev.detail.value };
-        for (const k of Object.keys(cfg)) if (cfg[k] === "" || cfg[k] == null) delete cfg[k];
-        this._config = cfg;
-        this.dispatchEvent(new CustomEvent("config-changed", { detail: { config: cfg }, bubbles: true, composed: true }));
-      });
-      this.appendChild(this._form);
-    }
-    const T = EDITOR_TEXT[(this._hass.language || "en").startsWith("it") ? "it" : "en"];
-    const option = (value, label) => ({ value, label });
-    this._form.hass = this._hass;
-    this._form.data = { ...this._config, parts: this._config.parts || DEFAULT_PARTS };
-    this._form.schema = [
+  _leadFields(T, option) {
+    return [
       {
         name: "vehicle",
         selector: { select: { mode: "dropdown", options: (this._vehicles || []).map((x) => option(x.entry_id, x.name)) } },
@@ -1687,8 +1673,6 @@ class TeslaSectionEditor extends HTMLElement {
         },
       },
     ];
-    this._form.computeLabel = (s) => T[s.name] || s.name;
-    this._form.computeHelper = (s) => (s.name === "parts" ? T.partsHelp : undefined);
   }
 }
 
