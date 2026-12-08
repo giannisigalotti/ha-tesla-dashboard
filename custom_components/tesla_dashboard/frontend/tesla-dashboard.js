@@ -1222,7 +1222,7 @@ const STUDIO_CSS = `
   .st .srow { display: flex; justify-content: space-around; margin-top: 8px; }
   .st .seat { display: flex; flex-direction: column; align-items: center; gap: 4px; padding: 6px 10px; border-radius: 12px; cursor: pointer; color: #8e8f93; }
   .st .seat.none { visibility: hidden; }
-  .st .car .seat { position: absolute; transform: translate(-50%, -50%); padding: 3px 4px; gap: 2px; border-radius: 9px; background: rgba(18,19,22,.66); backdrop-filter: blur(4px); }
+  .st .car .seat { position: absolute; transform: translate(-50%, -50%); padding: 3px 4px; gap: 2px; border-radius: 9px; background: none; }
   .st .car .seat ha-icon { --mdc-icon-size: 17px; }
   .st .car .seat .lv { gap: 2px; }
   .st .car .seat .lv i { width: 5px; height: 2px; }
