@@ -43,7 +43,6 @@ async def test_websocket_vehicles(
     assert fleet_car["body"] == "model_3"
     assert fleet_car["color"] == "red"
     assert fleet_car["style"] == "auto"
-    assert fleet_car["image_folder"] is None
     assert fleet_car["device_id"] == sources.fleet_device.id
     assert fleet_car["entities"]["battery_level"] == (
         "sensor.test_model_3_charge_state_battery_level"

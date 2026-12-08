@@ -13,9 +13,9 @@
  * the WebSocket command `tesla_dashboard/vehicles`. The card only reads them:
  * tapping a part of the car opens the entity dialog of Home Assistant.
  *
- * Three styles: "photo" (the user's own pictures), "studio" (Tesla's
- * configurator pictures, loaded on the fly) and "drawing" (our own drawings,
- * coloured with the colour chosen in the integration options).
+ * Two styles: "studio" (Tesla's configurator pictures, loaded on the fly) and
+ * "drawing" (our own drawings, coloured with the colour chosen in the
+ * integration options).
  */
 
 const VERSION = "0.1.0";
@@ -335,19 +335,9 @@ export const DRAWN_CSS = `
   @keyframes td3-flow { to { stroke-dashoffset: -14; } }
 `;
 
-// --- Photo style ---------------------------------------------------------------
-// Same layout, pictures and texts as the picture-elements card this project
-// started from, with the feel of the Tesla app: pictures cross-fade, buttons
-// react at once (the expected state is shown while the car answers) and the
-// views slide into each other.
-//
-// The pictures are not shipped with the integration: they are read from the
-// user's own folder (default /local/Tesla/images), laid out as
-//   models/<3|y>/<colour>/baseWide.jpg, baseFrunkOpened.jpg, ...
-//   buttons/Tesla_Door_Lock.png, ...
-// When they are missing the card falls back to the drawings.
+// --- Card texts and shared parts -------------------------------------------------
 
-const PHOTO_TEXT = {
+const CARD_TEXT = {
   it: {
     asleep: "Sospeso",
     parked: "Parcheggiato",
@@ -394,33 +384,7 @@ const PHOTO_TEXT = {
   },
 };
 
-const DEFAULT_IMAGE_PATH = "/local/Tesla/images";
 const VIEWS = ["main", "charger", "controls", "climate"];
-
-/** Folder of the car pictures for a drawing and a colour. */
-export function carFolder(body, color) {
-  return `models/${body === "model_3" ? "3" : "y"}/${color || "white"}`;
-}
-
-/** CSS of an absolutely placed element, like picture-elements does it. */
-function at(top, left, opts = {}) {
-  const { center = true, w, h, css = "" } = opts;
-  return (
-    `top:${top};left:${left};` +
-    (center ? "transform:translate(-50%,-50%);" : "") +
-    (w ? `width:${w};` : "") +
-    (h ? `height:${h};` : "") +
-    css
-  );
-}
-
-const SEAT_IMAGES = {
-  off: "Tesla_Heated_Seat_Off.jpg",
-  low: "Tesla_Heated_Seat_Low.jpg",
-  medium: "Tesla_Heated_Seat_Medium.jpg",
-  high: "Tesla_Heated_Seat_High.jpg",
-  auto: "Tesla_Heated_Seat_Automatic.png",
-};
 
 /** The state a toggle asks for, shown at once while the car answers. */
 export function toggleTarget(stateObj) {
@@ -431,288 +395,6 @@ export function toggleTarget(stateObj) {
   if (domain === "cover" || s === "open" || s === "closed") return s === "open" ? "closed" : "open";
   if (domain === "climate") return s === "off" ? "heat_cool" : "off";
   return s === "on" ? "off" : "on";
-}
-
-/**
- * HTML of the photo card: the four views are always there, only the active
- * one is shown, so switching between them can be animated.
- *
- * ctx: { hass, v, s, view, base, car, T, fmt, home, pending (Set of entity ids),
- *        fired (Set of entity ids) }
- */
-export function photoCard(ctx) {
-  const { hass, v, s, view, base, car, T, fmt } = ctx;
-  const E = v.entities;
-  const st = (role) => (E[role] ? hass.states[E[role]] : undefined);
-  const btn = (file) => `${base}/buttons/${file}`;
-  const busy = (role) =>
-    E[role] && ((ctx.pending && ctx.pending.has(E[role])) || (ctx.fired && ctx.fired.has(E[role])))
-      ? " pending"
-      : "";
-  const act = (a) => (a ? ` data-act="${a}"` : "");
-  const toggle = (role) => (E[role] ? `toggle:${E[role]}` : "");
-  const hide = (visible) => (visible ? "" : " hide");
-
-  /** Stacked pictures, the visible one fades in. */
-  const swap = (key, pictures, style, action = "", cls = "") =>
-    `<div class="el sw${cls}" data-k="${key}" style="${style}"${act(action)}>` +
-    pictures
-      .map(
-        ([src, on], i) =>
-          `<img src="${src}" class="${i ? "stack" : "base"}${on ? " on" : ""}" alt="" draggable="false" onerror="this.style.visibility='hidden'">`,
-      )
-      .join("") +
-    `</div>`;
-  const overlay = (key, src, visible) =>
-    `<img class="el ovl${visible ? " on" : ""}" data-k="${key}" src="${src}" style="${at("13%", "17%", { center: false, w: "64%" })}" alt="" draggable="false" onerror="this.style.visibility='hidden'">`;
-  const text = (key, t, style, cls = "", visible = true) =>
-    `<div class="el txt ${cls}${hide(visible)}" data-k="${key}" style="${style}">${esc(t ?? "")}</div>`;
-  const label = (key, t, style, cls = "") =>
-    `<div class="el lbl ${cls}${hide(t != null && t !== "")}" data-k="${key}" style="${style}">${esc(t ?? "")}</div>`;
-  const icon = (key, name, style, action = "", cls = "", visible = true) =>
-    `<ha-icon class="el ${cls}${hide(visible)}" data-k="${key}" icon="${name}" style="${style}"${act(action)}></ha-icon>`;
-  const back = (key) =>
-    swap(key, [[btn("Tesla_Back_Button.jpg"), true]], at("8%", "7%", { w: "3.125em", h: "3.125em" }), "view:main", " press");
-
-  const pct = s.battery;
-  const fill = pct == null ? "#333" : pct <= 10 ? "Red" : pct <= 25 ? "Yellow" : "Green";
-  /** Battery bar, range and (main view) status in a row, so they never overlap. */
-  const topLine = (key, left, status = "") =>
-    `<div class="el topline" data-k="${key}" style="${at("2.6%", left, { center: false })}">` +
-    `<div class="battery${s.charging ? " charging" : ""}${hide(E.battery_level)}"${act(E.battery_level ? `more:${E.battery_level}` : "")}>` +
-    `<div style="width:${pct ?? 0}%;background-color:${fill}"></div></div>` +
-    `<span class="range${hide(fmt("battery_range"))}">${esc(fmt("battery_range") || "")}</span>` +
-    (status ? `<span class="bold">${esc(status)}</span>` : "") +
-    `</div>`;
-
-  const lock = st("lock");
-  const locked = lock && lock.state === "locked";
-  const climate = st("climate");
-  const climateOn = Boolean(climate && climate.state !== "off");
-  const port = st("charge_port_door");
-  const portOpen = Boolean(port && port.state === "open");
-  const lockSwap = (key, style) =>
-    lock
-      ? swap(
-          key,
-          [
-            [btn("Tesla_Door_Lock.png"), locked],
-            [btn("Tesla_Door_Unlock.png"), !locked],
-          ],
-          style,
-          toggle("lock"),
-          " press" + busy("lock"),
-        )
-      : "";
-
-  // Main view -------------------------------------------------------------
-  const charging = st("charging");
-  const chargingActive =
-    charging && !["disconnected", "off", "unavailable", "unknown"].includes(String(charging.state).toLowerCase());
-  const location = st("location");
-  const atHome = Boolean(location && (location.state === "home" || location.state === ctx.home));
-  const main =
-    `<img class="bg" src="${base}/${car}/baseWide.jpg" alt="" draggable="false">` +
-    overlay("ovl-port", `${base}/${car}/baseChargeportOpened.jpg`, s.port && !s.frunk) +
-    overlay("ovl-frunk", `${base}/${car}/baseFrunkOpened.jpg`, s.frunk) +
-    overlay("ovl-trunk", `${base}/${car}/baseTrunkOpened.jpg`, s.trunk && !s.frunk && !s.port) +
-    topLine("m-top", "4.9%", s.status === "asleep" ? T.asleep : T.parked) +
-    icon("m-refresh", "mdi:refresh", at("15%", "93%", { css: "color:#039be5" }), E.refresh ? `press:${E.refresh}` : "", "press" + (busy("refresh") ? " spinning" : ""), Boolean(E.refresh)) +
-    lockSwap("m-lock", at("31%", "93%", { w: "9%" })) +
-    (climate
-      ? swap(
-          "m-fan",
-          [
-            [btn("Tesla_Climate_Fan_Off.jpg"), !climateOn],
-            [btn("Tesla_Climate_Fan_On.jpg"), climateOn],
-          ],
-          at("51%", "92.5%", { w: "9%" }),
-          toggle("climate"),
-          " press" + (climateOn ? " fan-on" : "") + busy("climate"),
-        )
-      : "") +
-    swap(
-      "m-port",
-      [
-        [btn("Tesla_Charge_Port_Closed.png"), !s.port],
-        [btn("Tesla_Charge_Port_Opened.png"), s.port],
-      ],
-      at("69.5%", "92.5%", { w: "9%" }),
-      "view:charger",
-      " press",
-    ) +
-    (E.frunk
-      ? swap(
-          "m-frunk",
-          [
-            [btn("Tesla_Frunk_Closed.jpg"), !s.frunk],
-            [btn("Tesla_Frunk_Opened.jpg"), s.frunk],
-          ],
-          at("87%", "92.5%", { w: "9%" }),
-          toggle("frunk"),
-          " press" + busy("frunk"),
-        )
-      : "") +
-    icon("m-plug", "mdi:ev-plug-tesla", s.port ? at("12.5%", "11%", { center: false, css: "color:Cyan" }) : at("13%", "18%", { center: false, css: "color:#161719" }), "", "plug") +
-    label("m-power", s.port ? fmt("charger_power") : null, at("9%", "17%", { center: false }), "cyan") +
-    label("m-charging", s.port ? fmt("charging") : null, at("13%", "17%", { center: false }), "cyan") +
-    swap("m-controls", [[btn("Tesla_Controls_Button_Stateless.jpg"), true]], at("65%", "0%", { center: false, w: "85%" }), "view:controls", " row-btn") +
-    text("m-controls-t", T.controls, at("69.5%", "15%", { center: false }), "menu") +
-    swap(
-      "m-climate",
-      [
-        [btn("Tesla_Climate_Button_Off.jpg"), !climateOn],
-        [btn("Tesla_Climate_Button_On.jpg"), climateOn],
-      ],
-      at("79%", "0%", { center: false, w: "85%" }),
-      "view:climate",
-      " row-btn",
-    ) +
-    text("m-active", T.active, at("94%", "50%"), "small", climateOn) +
-    text("m-inside", T.inside, at("94%", "21%"), "small grey") +
-    text("m-climate-t", T.climate, at("84%", "15%", { center: false }), "menu") +
-    label("m-inside-v", fmt("inside_temperature"), at("94%", "35%"), "grey g85") +
-    icon("m-charge-ic", atHome ? "mdi:home-lightning-bolt-outline" : "mdi:ev-station", at("3.5%", "70%", { center: false, css: "color:green" }), "", "", Boolean(chargingActive)) +
-    swap(
-      "m-cable",
-      [
-        [btn("Tesla_Recharge_Cable_Blu.png"), !s.charging],
-        [btn("Tesla_Recharge_Cable.png"), s.charging],
-      ],
-      at("36%", "83%", { w: "27.3%" }),
-      "",
-      " cable" + hide(s.port && (s.plugged || s.charging)) + (s.charging ? " flowing" : ""),
-    );
-
-  // Charger view ----------------------------------------------------------
-  const limit = st("charge_limit");
-  const current = st("charge_current");
-  const slider = (stateObj, role) =>
-    stateObj
-      ? `<input type="range" data-number="${E[role]}" min="${stateObj.attributes.min ?? 0}" ` +
-        `max="${stateObj.attributes.max ?? 100}" step="${stateObj.attributes.step ?? 1}" value="${parseFloat(stateObj.state) || 0}">`
-      : "";
-  const charger =
-    `<img class="bg" src="${btn("Tesla_Empty_Canvas.jpg")}" alt="" draggable="false">` +
-    back("c-back") +
-    topLine("c-top", "68%") +
-    text("c-limit", limit ? `${T.limit}: ${limit.state}%` : "", at("12%", "0%", { center: false }), "row bold", Boolean(limit)) +
-    text(
-      "c-added",
-      st("charge_energy_added") ? `${st("charge_energy_added").state} ${T.added}` : "",
-      at("19%", "0%", { center: false }),
-      "row grey",
-      Boolean(st("charge_energy_added")),
-    ) +
-    text("c-set", T.setLimit, at("62%", "0%", { center: false }), "row bold", Boolean(limit)) +
-    (limit
-      ? `<div class="el slider" data-k="c-slider" style="${at("70%", "9%", { center: false, w: "80%" })}">${slider(limit, "charge_limit")}` +
-        `<span>${esc(fmt("charge_limit") || "")}</span></div>`
-      : "") +
-    (current
-      ? `<div class="el number" data-k="c-amps" style="${at("85%", "9%", { center: false, w: "80%" })}">` +
-        `<div class="nhead"><ha-icon icon="mdi:current-ac"></ha-icon><span>${T.amps}</span><b>${esc(fmt("charge_current") || "")}</b></div>` +
-        `${slider(current, "charge_current")}</div>`
-      : "");
-
-  // Controls view ---------------------------------------------------------
-  const command = (key, role, labelText, top, iconName) =>
-    E[role]
-      ? `<div class="el cmd press${busy(role)}" data-k="${key}" style="${at(top, "80%")}"${act(`confirm:${E[role]}`)}>` +
-        `<ha-icon icon="${(st(role) && st(role).attributes.icon) || iconName}"></ha-icon><span>${esc(labelText)}</span></div>`
-      : "";
-  const windowsOpen = Boolean(st("windows") && st("windows").state === "open");
-  const pill = (key, role, top) =>
-    E[role]
-      ? `<div class="el pill press${busy(role)}" data-k="${key}" style="${at(top, "27.5%")}"${act(toggle(role))}>` +
-        `${st(role) && st(role).state === "open" ? T.close : T.open}</div>`
-      : "";
-  const controls =
-    `<img class="bg" src="${base}/${car}/controlsBackground.jpg" alt="" draggable="false">` +
-    text("k-title", T.controls, at("7%", "50%"), "title") +
-    back("k-back") +
-    pill("k-frunk", "frunk", "22%") +
-    pill("k-trunk", "trunk", "85%") +
-    lockSwap("k-lock", at("60%", "27.5%", { w: "9%" })) +
-    (port
-      ? swap(
-          "k-port",
-          [
-            [btn("Tesla_Charge_Port_Closed.png"), !portOpen],
-            [btn("Tesla_Charge_Port_Opened.png"), portOpen],
-          ],
-          at("85%", "9%", { w: "9%" }),
-          toggle("charge_port_door"),
-          " press" + busy("charge_port_door"),
-        )
-      : "") +
-    command("k-flash", "flash_lights", T.flash, "20%", "mdi:flashlight") +
-    command("k-honk", "honk", T.honk, "40%", "mdi:bullhorn") +
-    command("k-keyless", "keyless_driving", T.keyless, "60%", "mdi:car-key") +
-    (E.windows
-      ? `<div class="el cmd press${busy("windows")}" data-k="k-windows" style="${at("80%", "80%")}"${act(toggle("windows"))}>` +
-        `<ha-icon icon="${windowsOpen ? "mdi:window-open" : "mdi:window-closed"}"></ha-icon><span>${T.windows}</span></div>`
-      : "");
-
-  // Climate view ----------------------------------------------------------
-  const seat = (key, role, top, left) => {
-    const seatState = st(role);
-    if (!seatState) return "";
-    const level = String(seatState.state).toLowerCase();
-    return swap(
-      key,
-      Object.entries(SEAT_IMAGES).map(([k, file]) => [btn(file), k === level || (k === "off" && !SEAT_IMAGES[level])]),
-      at(top, left, { w: "4%" }),
-      `select:${E[role]}`,
-      " press" + busy(role),
-    );
-  };
-  const unit = (hass.config && hass.config.unit_system && hass.config.unit_system.temperature) || "°C";
-  const target = climate && climate.attributes.temperature != null ? `${climate.attributes.temperature} ${unit}` : null;
-  const climateView =
-    `<img class="bg" src="${base}/${car}/climateBackground_Fire8HD.jpg" alt="" draggable="false">` +
-    seat("t-s1", "seat_heater_front_left", "31%", "25.9%") +
-    seat("t-s2", "seat_heater_front_right", "31%", "38%") +
-    seat("t-s3", "seat_heater_rear_left", "50%", "25.9%") +
-    seat("t-s4", "seat_heater_rear_center", "50%", "31.5%") +
-    seat("t-s5", "seat_heater_rear_right", "50%", "37.2%") +
-    label("t-in", fmt("inside_temperature") && `${T.inside} ${fmt("inside_temperature")}`, at("20%", "64%"), "grey g92") +
-    label("t-out", fmt("outside_temperature") && `${T.outside} ${fmt("outside_temperature")}`, at("20%", "87%"), "grey g92") +
-    (climate
-      ? swap(
-          "t-power",
-          [
-            [btn("Tesla_Climate_Button_Power_Off.jpg"), !climateOn],
-            [btn("Tesla_Climate_Button_Power_On.jpg"), climateOn],
-          ],
-          at("40%", "58%", { w: "3.125em", h: "3.125em" }),
-          toggle("climate"),
-          " press" + busy("climate"),
-        )
-      : "") +
-    label("t-target", target, at("42.5%", "73.7%"), "big") +
-    (E.windows
-      ? swap("t-vent", [[btn("Tesla_Vent_Windows_Button.jpg"), true]], at("41%", "90.5%", { w: "3.75em", h: "3.75em" }), toggle("windows"), " press" + busy("windows"))
-      : "") +
-    (E.defrost || E.windows
-      ? swap(
-          "t-defrost",
-          [[btn("Tesla_Climate_Button_Defrost_Off_324.jpg"), true]],
-          at("77%", "74.5%", { w: "13.125em", h: "9.375em" }),
-          toggle(E.defrost ? "defrost" : "windows"),
-          " press" + busy(E.defrost ? "defrost" : "windows"),
-        )
-      : "") +
-    back("t-back");
-
-  const views = { main, charger, controls, climate: climateView };
-  return (
-    `<div class="pe" data-view="${view}">` +
-    VIEWS.map(
-      (name) => `<section class="view v-${name}${name === view ? " active" : ""}" data-k="view-${name}">${views[name]}</section>`,
-    ).join("") +
-    `</div>`
-  );
 }
 
 /**
@@ -751,8 +433,7 @@ export function morph(from, to) {
   a.forEach((n, i) => morph(n, b[i]));
 }
 
-const PHOTO_CSS = `
-  ha-card.photo { padding: 0; background: #161719; color: #fff; overflow: hidden; container-type: inline-size; }
+const BASE_CSS = `
   .pe { position: relative; font-family: gotham, "Gotham", Tahoma, sans-serif; color: #fff; line-height: normal;
     -webkit-tap-highlight-color: transparent; user-select: none;
     /* Everything is sized in em: the layout scales with the card like the pictures do
@@ -763,58 +444,29 @@ const PHOTO_CSS = `
   .pe .view.active { position: relative; opacity: 1; pointer-events: auto; transform: none; }
   .pe[data-view="main"] .view:not(.active) { transform: translateX(10%) scale(.98); }
   .pe:not([data-view="main"]) .v-main { transform: translateX(-10%) scale(.98); }
-  .pe img.bg { width: 100%; display: block; }
   .pe .el { position: absolute; transition: opacity .35s ease; }
-  .pe .hide { opacity: 0; pointer-events: none; }
   .pe [data-act] { cursor: pointer; }
   .pe .press { transition: scale .12s ease, filter .2s ease, opacity .35s ease; }
   .pe .press:active { scale: .88; filter: brightness(1.35); }
-  .pe .row-btn:active { filter: brightness(1.6); }
-  .pe .sw img { display: block; width: 100%; height: 100%; object-fit: contain; transition: opacity .45s ease; }
-  .pe .sw img.stack { position: absolute; inset: 0; }
-  .pe .sw img:not(.on) { opacity: 0; }
-  .pe .sw.row-btn img { height: auto; }
-  .pe .sw.row-btn img.stack { height: 100%; }
-  .pe .ovl { opacity: 0; scale: 1.04; transition: opacity .7s ease, scale .9s cubic-bezier(.2,.8,.2,1); pointer-events: none; }
-  .pe .ovl.on { opacity: 1; scale: 1; }
   .pe .pending { animation: td-pend 1.1s ease-in-out infinite; }
   @keyframes td-pend { 50% { filter: drop-shadow(0 0 8px #3e6ae1) brightness(1.4); } }
   .pe .fan-on img.on { animation: td-rot 3s linear infinite; }
   .pe .spinning { animation: td-rot 1s linear infinite; }
   @keyframes td-rot { to { rotate: 360deg; } }
-  .pe .flowing img.on { animation: td-glow 1.6s ease-in-out infinite; }
-  @keyframes td-glow { 50% { filter: drop-shadow(0 0 6px #00e676); } }
   .pe .battery.charging div { background-image: linear-gradient(90deg, transparent 0, rgba(255,255,255,.55) 50%, transparent 100%);
     background-size: 30px 100%; background-repeat: no-repeat; animation: td-shine 1.6s linear infinite; }
   @keyframes td-shine { from { background-position: -30px 0; } to { background-position: 50px 0; } }
   .pe .err { animation: td-shake .5s; }
   @keyframes td-shake { 20%, 60% { translate: -4px 0; } 40%, 80% { translate: 4px 0; } }
-  .pe .txt { white-space: nowrap; }
-  .pe .lbl { padding: .5em; white-space: nowrap; }
-  .pe .row { padding: .625em 1em; }
-  .pe .topline { display: flex; align-items: center; gap: .6em; white-space: nowrap; }
-  .pe .topline .hide { display: none; }
-  .pe .bold { font-weight: bold; }
-  .pe .grey { color: #8a8a8d; }
   .pe .menu { color: #fff; font-size: 130%; font-weight: 550; font-family: Tahoma, sans-serif; pointer-events: none; }
   .pe .small { font-size: 90%; font-family: Tahoma, sans-serif; pointer-events: none; }
-  .pe .g85 { font-size: 85%; font-family: Tahoma, sans-serif; }
-  .pe .g92 { font-size: 92%; }
   .pe .big { font-size: 200%; }
-  .pe .cyan { color: Cyan; font-size: 90%; font-weight: bold; }
   .pe .range { color: #8a8a8d; font-weight: bold; }
-  .pe .title { font-size: 130%; font-weight: 550; font-family: Tahoma, sans-serif; }
-  .pe .battery { flex: none; width: 2.8em; height: .94em; border-radius: .2em; cursor: pointer; background: #333; overflow: hidden; }
-  .pe .battery div { height: 100%; border-radius: .2em; transition: width .8s ease; }
   .pe .pill { background: #fff; color: #000; border-radius: 1em; padding: .25em .875em; font-size: 90%; }
-  .pe .cmd { width: 5em; height: 3.75em; background: #141613; color: #8a8a8d; display: flex;
     flex-direction: column; align-items: center; justify-content: center; gap: .25em; font-size: .875em; }
-  .pe .cmd ha-icon { --mdc-icon-size: 1.8em; color: #8a8a8d; }
   .pe .slider { display: flex; align-items: center; gap: .75em; }
   .pe input[type=range] { flex: 1; width: 100%; accent-color: #3e6ae1; }
   .pe .number { background: rgba(255,255,255,.06); border-radius: .75em; padding: .5em .75em; box-sizing: border-box; }
-  .pe .nhead { display: flex; align-items: center; gap: .6em; margin-bottom: .25em; }
-  .pe .nhead span { flex: 1; }
 `;
 
 // --- Studio style --------------------------------------------------------------
@@ -915,7 +567,7 @@ const ICONS = {
 
 const SEAT_LEVELS = { off: 0, low: 1, medium: 2, high: 3 };
 
-/** HTML of the studio card (same four views as the photo card). */
+/** HTML of the studio card (four views, one on screen at a time). */
 export function studioCard(ctx) {
   const { hass, v, s, view, T, U, fmt } = ctx;
   const E = v.entities;
@@ -1086,7 +738,7 @@ export function studioCard(ctx) {
     );
   };
   const hasSeats = SEAT_ROLES.some((r) => E[r]);
-  // With our own drawing the seats are controlled on the car seen from above, like in the photo style.
+  // With our own drawing the seats are controlled on the car seen from above.
   const onCar = Boolean(hasSeats && ctx.drawn);
   const climateView =
     header("t-hd", T.climate) +
@@ -1244,24 +896,7 @@ const CSS = `
 const esc = (t) =>
   String(t ?? "").replace(/[&<>"]/g, (c) => ({ "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;" })[c]);
 
-const IMAGE_FILES_CHECKED = new Map();
 const FAILED_PICTURES = new Set();
-
-/** Tell whether the user's picture folder has this car (cached per URL). */
-function imageExists(url) {
-  if (!IMAGE_FILES_CHECKED.has(url)) {
-    IMAGE_FILES_CHECKED.set(
-      url,
-      new Promise((resolve) => {
-        const probe = new Image();
-        probe.onload = () => resolve(true);
-        probe.onerror = () => resolve(false);
-        probe.src = url;
-      }),
-    );
-  }
-  return IMAGE_FILES_CHECKED.get(url);
-}
 
 class TeslaDashboardCard extends HTMLElement {
   constructor() {
@@ -1314,17 +949,11 @@ class TeslaDashboardCard extends HTMLElement {
       this._count = vehicles.length;
       const picked = pickVehicle(vehicles, this._config.vehicle);
       this._vehicle = picked ? cardVehicle(picked, this._config) : null;
-      // style: "photo" (the user's own pictures), "studio" (Tesla's
-      // configurator pictures) or "drawing"; "auto" (the default) means photo
-      // when the user's folder has this car, studio otherwise. The card config
-      // wins over the choice made in the integration options of the car.
+      // style: "studio" (Tesla's configurator pictures) or "drawing"; "auto"
+      // (the default) is studio. The card config wins over the choice made in
+      // the integration options of the car.
       const style = this._config.style || (this._vehicle && this._vehicle.style) || "auto";
       this._mode = style === "drawing" ? "drawing" : "studio";
-      if (this._vehicle && (style === "photo" || style === "auto")) {
-        const base = this._imageBase();
-        const car = this._carFolder();
-        if (await imageExists(`${base}/${car}/baseWide.jpg`)) this._mode = "photo";
-      }
     } catch (err) {
       this._error = String(err && err.message ? err.message : err);
       this._vehicle = null;
@@ -1333,15 +962,6 @@ class TeslaDashboardCard extends HTMLElement {
     }
     this._signature = undefined;
     this._render();
-  }
-
-  _imageBase() {
-    return String(this._config.image_path || DEFAULT_IMAGE_PATH).replace(/\/$/, "");
-  }
-
-  _carFolder() {
-    const v = this._vehicle;
-    return this._config.car_images || v.image_folder || carFolder(v.body, v.color);
   }
 
   _fmt(role) {
@@ -1398,7 +1018,7 @@ class TeslaDashboardCard extends HTMLElement {
     if (signature === this._signature) return;
     this._signature = signature;
 
-    this._renderPhoto(v);
+    this._renderCard(v);
   }
 
   _paint(inner, label) {
@@ -1457,7 +1077,7 @@ class TeslaDashboardCard extends HTMLElement {
     return hass;
   }
 
-  _renderPhoto(v) {
+  _renderCard(v) {
     const hass = this._viewHass();
     const lang = (hass.language || "en").startsWith("it") ? "it" : "en";
     const fmt = (role) => {
@@ -1474,51 +1094,41 @@ class TeslaDashboardCard extends HTMLElement {
       v,
       s,
       view: this._view || "main",
-      T: PHOTO_TEXT[lang],
+      T: CARD_TEXT[lang],
       fmt,
       pending: new Set(this._pending.keys()),
       fired: this._fired,
     };
     const mode = this._mode;
-    let html;
-    if (mode === "studio" || mode === "drawing") {
-      const carUrl = teslaImage(v.body, v.color);
-      const drawn = mode === "drawing" || FAILED_PICTURES.has(carUrl);
-      // Only the view on screen, and the one it is sliding away from, get a car.
-      const shown = new Set([ctx.view, this._leaving]);
-      const picture = (name) => {
-        if (!shown.has(name)) return null;
-        if (!drawn) {
-          return {
-            html: `<img class="pic" src="${carUrl}" alt="" draggable="false" style="scale:${CAR_ZOOM}">`,
-            spots: SPOTS[v.body] || SPOTS.model_y,
-            place: spot,
-          };
-        }
-        const car = drawnCar(v.body, v.color, DRAWN_VIEWS[name], s);
-        return { html: car.html, spots: car.spots, place: ([x, y]) => `left:${x}%;top:${y}%` };
-      };
-      html = studioCard({
-        ...ctx,
-        U: STUDIO_TEXT[lang],
-        L: strings(hass),
-        name: this._config.name || v.name,
-        drawn,
-        picture,
-      });
-    } else {
-      html = photoCard({
-        ...ctx,
-        base: this._imageBase(),
-        car: this._carFolder(),
-        home: this._config.home_zone,
-      });
-    }
+    const carUrl = teslaImage(v.body, v.color);
+    const drawn = mode === "drawing" || FAILED_PICTURES.has(carUrl);
+    // Only the view on screen, and the one it is sliding away from, get a car.
+    const shown = new Set([ctx.view, this._leaving]);
+    const picture = (name) => {
+      if (!shown.has(name)) return null;
+      if (!drawn) {
+        return {
+          html: `<img class="pic" src="${carUrl}" alt="" draggable="false" style="scale:${CAR_ZOOM}">`,
+          spots: SPOTS[v.body] || SPOTS.model_y,
+          place: spot,
+        };
+      }
+      const car = drawnCar(v.body, v.color, DRAWN_VIEWS[name], s);
+      return { html: car.html, spots: car.spots, place: ([x, y]) => `left:${x}%;top:${y}%` };
+    };
+    const html = studioCard({
+      ...ctx,
+      U: STUDIO_TEXT[lang],
+      L: strings(hass),
+      name: this._config.name || v.name,
+      drawn,
+      picture,
+    });
     const current = this.shadowRoot.querySelector(`ha-card.${mode} > .pe`);
     if (!current) {
       this.shadowRoot.innerHTML =
-        `<style>${CSS}${PHOTO_CSS}${mode === "photo" ? "" : STUDIO_CSS + DRAWN_CSS}</style>` +
-        `<ha-card class="${mode === "photo" ? "photo" : "studio"} ${mode}" aria-label="${esc(v.name)}">${html}</ha-card>`;
+        `<style>${CSS}${BASE_CSS}${STUDIO_CSS}${DRAWN_CSS}</style>` +
+        `<ha-card class="studio ${mode}" aria-label="${esc(v.name)}">${html}</ha-card>`;
       return;
     }
     const tpl = document.createElement("template");
@@ -1532,7 +1142,7 @@ class TeslaDashboardCard extends HTMLElement {
     const hass = this._hass;
     const stateObj = hass.states[entityId];
     const domain = entityId.split(".")[0];
-    const T = PHOTO_TEXT[(hass.language || "en").startsWith("it") ? "it" : "en"];
+    const T = CARD_TEXT[(hass.language || "en").startsWith("it") ? "it" : "en"];
     if (kind === "view") {
       this._leaving = this._view || "main";
       clearTimeout(this._leavingTimer);
@@ -1665,8 +1275,7 @@ const EDITOR_TEXT = {
     buttons: "Pulsanti",
     buttonsHelp: "Ogni pulsante usa l'entità della sorgente scelta; puoi cambiarla qui.",
     asOptions: "Come nelle opzioni dell'auto",
-    auto: "Automatico (foto se ci sono, altrimenti studio)",
-    photo: "Foto (le tue immagini)",
+    auto: "Automatico (studio)",
     studio: "Studio (immagini del configuratore Tesla)",
     drawing: "Disegno",
     sameSource: "Stessa sorgente dei dati",
@@ -1699,8 +1308,7 @@ const EDITOR_TEXT = {
     buttons: "Buttons",
     buttonsHelp: "Every button uses the entity of the chosen source; change it here.",
     asOptions: "As in the car options",
-    auto: "Automatic (photos when there, studio otherwise)",
-    photo: "Photo (your own pictures)",
+    auto: "Automatic (studio)",
     studio: "Studio (Tesla configurator pictures)",
     drawing: "Drawing",
     sameSource: "Same source as the data",
@@ -1805,7 +1413,6 @@ class TeslaDashboardCardEditor extends HTMLElement {
             options: [
               option("default", T.asOptions),
               option("auto", T.auto),
-              option("photo", T.photo),
               option("studio", T.studio),
               option("drawing", T.drawing),
             ],

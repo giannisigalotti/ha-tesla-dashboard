@@ -14,12 +14,10 @@
         "data": {
           "body": "Disegno",
           "color": "Colore",
-          "style": "Stile",
-          "image_folder": "Cartella immagini (stile foto)"
+          "style": "Stile"
         },
         "data_description": {
-          "style": "Automatico: le tue immagini se la cartella le contiene, altrimenti l'auto del configuratore Tesla.",
-          "image_folder": "Cartella dell'auto dentro /local/Tesla/images, per esempio models/3/red. Vuota: models/<3|y>/<colore>."
+          "style": "Automatico: l'auto del configuratore Tesla, disegnata se l'immagine non si carica."
         }
       }
     },
@@ -35,12 +33,10 @@
         "data": {
           "body": "Disegno",
           "color": "Colore",
-          "style": "Stile",
-          "image_folder": "Cartella immagini (stile foto)"
+          "style": "Stile"
         },
         "data_description": {
-          "style": "Automatico: le tue immagini se la cartella le contiene, altrimenti l'auto del configuratore Tesla.",
-          "image_folder": "Cartella dell'auto dentro /local/Tesla/images, per esempio models/3/red. Vuota: models/<3|y>/<colore>."
+          "style": "Automatico: l'auto del configuratore Tesla, disegnata se l'immagine non si carica."
         },
         "description": "Come compare l'auto nella dashboard."
       }
@@ -66,7 +62,6 @@
     "style": {
       "options": {
         "auto": "Automatico",
-        "photo": "Foto (le tue immagini)",
         "studio": "Studio (configuratore Tesla)",
         "drawing": "Disegno"
       }

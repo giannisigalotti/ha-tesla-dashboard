@@ -105,25 +105,18 @@ async def test_options_flow(hass: HomeAssistant, sources: Sources) -> None:
         {
             "body": "model_y",
             "color": "black",
-            "style": "photo",
-            "image_folder": " /models/3/red/ ",
+            "style": "drawing",
         },
     )
     assert result["type"] is FlowResultType.CREATE_ENTRY
     await hass.async_block_till_done()
-    assert entry.options == {
-        "body": "model_y",
-        "color": "black",
-        "style": "photo",
-        "image_folder": "models/3/red",
-    }
+    assert entry.options == {"body": "model_y", "color": "black", "style": "drawing"}
     assert entry.state is config_entries.ConfigEntryState.LOADED
 
-    # The form shows the current choice; an empty folder removes it.
+    # The form shows the current choice.
     result = await hass.config_entries.options.async_init(entry.entry_id)
     schema = {str(k): k for k in result["data_schema"].schema}
-    assert schema["style"].default() == "photo"
-    assert schema["image_folder"].description == {"suggested_value": "models/3/red"}
+    assert schema["style"].default() == "drawing"
     result = await hass.config_entries.options.async_configure(
         result["flow_id"], {"body": "model_y", "color": "black", "style": "studio"}
     )

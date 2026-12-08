@@ -16,7 +16,6 @@ from homeassistant.helpers.selector import (
     SelectSelector,
     SelectSelectorConfig,
     SelectSelectorMode,
-    TextSelector,
 )
 import voluptuous as vol
 
@@ -25,7 +24,6 @@ from .const import (
     CONF_BODY,
     CONF_COLOR,
     CONF_IDENTIFIER,
-    CONF_IMAGE_FOLDER,
     CONF_SOURCE,
     CONF_STYLE,
     CONF_VEHICLE,
@@ -40,7 +38,7 @@ from .roles import BODIES, guess_body
 
 
 def appearance_schema(
-    body: str, color: str, style: str = DEFAULT_STYLE, image_folder: str = ""
+    body: str, color: str, style: str = DEFAULT_STYLE
 ) -> vol.Schema:
     """Form fields for the look of the car."""
     return vol.Schema(
@@ -66,9 +64,6 @@ def appearance_schema(
                     mode=SelectSelectorMode.LIST,
                 )
             ),
-            vol.Optional(
-                CONF_IMAGE_FOLDER, description={"suggested_value": image_folder}
-            ): TextSelector(),
         }
     )
 
@@ -80,9 +75,6 @@ def appearance_options(user_input: dict[str, Any]) -> dict[str, Any]:
         CONF_COLOR: user_input[CONF_COLOR],
         CONF_STYLE: user_input.get(CONF_STYLE, DEFAULT_STYLE),
     }
-    folder = str(user_input.get(CONF_IMAGE_FOLDER) or "").strip().strip("/")
-    if folder:
-        options[CONF_IMAGE_FOLDER] = folder
     return options
 
 
@@ -182,7 +174,7 @@ class TeslaDashboardOptionsFlow(OptionsFlow):
             data_schema=appearance_schema(
                 options.get(CONF_BODY, BODIES[0]),
                 options.get(CONF_COLOR, DEFAULT_COLOR),
-                options.get(CONF_STYLE, DEFAULT_STYLE),
-                options.get(CONF_IMAGE_FOLDER, ""),
+                # "photo" no longer exists: entries that had it get the default.
+                style if (style := options.get(CONF_STYLE)) in STYLES else DEFAULT_STYLE,
             ),
         )
