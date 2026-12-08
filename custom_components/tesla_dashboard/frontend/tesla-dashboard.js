@@ -1277,6 +1277,16 @@ const EDITOR_TEXT = {
   it: {
     vehicle: "Auto",
     name: "Nome",
+    parts: "Cosa mostrare (nell'ordine)",
+    partsHelp: "Trascina per cambiare l'ordine. La mappa compare solo se l'auto ha una posizione.",
+    partLabels: {
+      heading: "Titolo",
+      card: "Scheda completa",
+      charge: "Ricarica",
+      controls: "Comandi",
+      climate: "Clima",
+      map: "Mappa",
+    },
     style: "Stile",
     view: "Vista",
     fullCard: "Scheda completa (con le quattro viste)",
@@ -1315,6 +1325,16 @@ const EDITOR_TEXT = {
   en: {
     vehicle: "Car",
     name: "Name",
+    parts: "What to show (in order)",
+    partsHelp: "Drag to change the order. The map only shows when the car has a position.",
+    partLabels: {
+      heading: "Title",
+      card: "Full card",
+      charge: "Charge",
+      controls: "Controls",
+      climate: "Climate",
+      map: "Map",
+    },
     style: "Style",
     view: "View",
     fullCard: "Full card (all four views)",
@@ -1511,6 +1531,29 @@ const DEFAULT_PARTS = ["heading", "card", "map"];
  * list of parts makes one section per car, a list of lists makes several
  * (for example [["heading", "card"], ["charge", "climate", "map"]]).
  */
+export function sectionCards(v, parts, L) {
+  const cards = [];
+  for (const part of [].concat(parts)) {
+    if (part === "heading") {
+      cards.push({ type: "heading", heading: v.name, heading_style: "title", icon: "mdi:car-electric" });
+    } else if (part === "card") {
+      cards.push({ type: "custom:tesla-dashboard-card", vehicle: v.entry_id });
+    } else if (part === "charge" || part === "controls" || part === "climate") {
+      cards.push({ type: "custom:tesla-dashboard-card", vehicle: v.entry_id, view: part });
+    } else if (part === "map" && v.entities.location) {
+      cards.push({
+        type: "map",
+        title: L.map,
+        entities: [{ entity: v.entities.location }],
+        hours_to_show: 24,
+        default_zoom: 15,
+        theme_mode: "auto",
+      });
+    }
+  }
+  return cards;
+}
+
 export function vehicleSections(vehicles, L, config = {}) {
   let groups = Array.isArray(config.parts) && config.parts.length ? config.parts : DEFAULT_PARTS;
   if (!groups.some(Array.isArray)) groups = [groups];
@@ -1518,25 +1561,7 @@ export function vehicleSections(vehicles, L, config = {}) {
   const sections = [];
   for (const v of vehicles) {
     for (const group of groups) {
-      const cards = [];
-      for (const part of [].concat(group)) {
-        if (part === "heading") {
-          cards.push({ type: "heading", heading: v.name, heading_style: "title", icon: "mdi:car-electric" });
-        } else if (part === "card") {
-          cards.push({ type: "custom:tesla-dashboard-card", vehicle: v.entry_id });
-        } else if (part === "charge" || part === "controls" || part === "climate") {
-          cards.push({ type: "custom:tesla-dashboard-card", vehicle: v.entry_id, view: part });
-        } else if (part === "map" && v.entities.location) {
-          cards.push({
-            type: "map",
-            title: L.map,
-            entities: [{ entity: v.entities.location }],
-            hours_to_show: 24,
-            default_zoom: 15,
-            theme_mode: "auto",
-          });
-        }
-      }
+      const cards = sectionCards(v, group, L);
       if (!cards.length) continue;
       sections.push({ type: "grid", ...(span >= 1 && span <= 4 ? { column_span: span } : {}), cards });
     }
@@ -1584,6 +1609,89 @@ class TeslaViewStrategy extends HTMLElement {
   }
 }
 
+/** One section for one car, added from "Add section" in a sections view. */
+class TeslaSectionStrategy extends HTMLElement {
+  static getStubConfig() {
+    return { type: "custom:tesla-dashboard" };
+  }
+
+  static async getConfigElement() {
+    return document.createElement("tesla-dashboard-section-editor");
+  }
+
+  static async generate(config, hass) {
+    const cfg = config || {};
+    const L = strings(hass);
+    let vehicles = [];
+    try {
+      vehicles = await fetchVehicles(hass, true);
+    } catch (err) {
+      // Not set up: the message below explains what to do.
+    }
+    const v = pickVehicle(vehicles, cfg.vehicle);
+    if (!v) return { type: "grid", cards: [{ type: "markdown", content: L.noVehicle }] };
+    const parts = Array.isArray(cfg.parts) && cfg.parts.length ? cfg.parts : DEFAULT_PARTS;
+    return { type: "grid", cards: sectionCards(v, parts, L) };
+  }
+}
+
+/** Editor of that section: which car and which parts, in which order. */
+class TeslaSectionEditor extends HTMLElement {
+  setConfig(config) {
+    this._config = config || {};
+    this._update();
+  }
+
+  set hass(hass) {
+    this._hass = hass;
+    if (!this._vehicles) {
+      this._vehicles = [];
+      fetchVehicles(hass, true).then((v) => {
+        this._vehicles = v;
+        this._update();
+      });
+    }
+    this._update();
+  }
+
+  _update() {
+    if (!this._hass || !this._config) return;
+    if (!this._form) {
+      this._form = document.createElement("ha-form");
+      this._form.addEventListener("value-changed", (ev) => {
+        const cfg = { ...ev.detail.value };
+        for (const k of Object.keys(cfg)) if (cfg[k] === "" || cfg[k] == null) delete cfg[k];
+        this._config = cfg;
+        this.dispatchEvent(new CustomEvent("config-changed", { detail: { config: cfg }, bubbles: true, composed: true }));
+      });
+      this.appendChild(this._form);
+    }
+    const T = EDITOR_TEXT[(this._hass.language || "en").startsWith("it") ? "it" : "en"];
+    const option = (value, label) => ({ value, label });
+    this._form.hass = this._hass;
+    this._form.data = { ...this._config, parts: this._config.parts || DEFAULT_PARTS };
+    this._form.schema = [
+      {
+        name: "vehicle",
+        selector: { select: { mode: "dropdown", options: (this._vehicles || []).map((x) => option(x.entry_id, x.name)) } },
+      },
+      {
+        name: "parts",
+        selector: {
+          select: {
+            multiple: true,
+            reorder: true,
+            mode: "list",
+            options: SECTION_PARTS.map((p) => option(p, T.partLabels[p])),
+          },
+        },
+      },
+    ];
+    this._form.computeLabel = (s) => T[s.name] || s.name;
+    this._form.computeHelper = (s) => (s.name === "parts" ? T.partsHelp : undefined);
+  }
+}
+
 // --- Registration ------------------------------------------------------------
 
 if (typeof window !== "undefined" && typeof customElements !== "undefined") {
@@ -1594,6 +1702,8 @@ if (typeof window !== "undefined" && typeof customElements !== "undefined") {
   define("tesla-dashboard-card-editor", TeslaDashboardCardEditor);
   define("ll-strategy-dashboard-tesla-dashboard", TeslaDashboardStrategy);
   define("ll-strategy-view-tesla-dashboard", TeslaViewStrategy);
+  define("ll-strategy-section-tesla-dashboard", TeslaSectionStrategy);
+  define("tesla-dashboard-section-editor", TeslaSectionEditor);
 
   const it = (document.documentElement.lang || navigator.language || "en")
     .toLowerCase()
@@ -1610,15 +1720,28 @@ if (typeof window !== "undefined" && typeof customElements !== "undefined") {
     });
   }
   window.customStrategies = window.customStrategies || [];
-  if (!window.customStrategies.some((c) => c.type === "tesla-dashboard")) {
-    window.customStrategies.push({
-      type: "tesla-dashboard",
-      strategyType: "dashboard",
-      name: "Tesla Dashboard",
-      description: it
+  const strategies = [
+    [
+      "dashboard",
+      it
         ? "Una scheda per ogni auto, con mappa, pronta senza configurare nulla."
         : "One card per car, with a map, ready without any setup.",
-    });
+    ],
+    [
+      "view",
+      it ? "Una vista a sections con le tue Tesla." : "A sections view with your Teslas.",
+    ],
+    [
+      "section",
+      it
+        ? "Una section per una Tesla: scegli l'auto e cosa mostrare (scheda, ricarica, clima, comandi, mappa)."
+        : "A section for one Tesla: choose the car and what to show (card, charge, climate, controls, map).",
+    ],
+  ];
+  for (const [strategyType, description] of strategies) {
+    if (!window.customStrategies.some((c) => c.type === "tesla-dashboard" && c.strategyType === strategyType)) {
+      window.customStrategies.push({ type: "tesla-dashboard", strategyType, name: "Tesla Dashboard", description });
+    }
   }
   console.info(`%c TESLA-DASHBOARD %c ${VERSION} `, "background:#cc0000;color:#fff", "");
 }
