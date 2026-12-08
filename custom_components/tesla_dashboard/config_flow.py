@@ -12,6 +12,8 @@ from homeassistant.config_entries import (
 )
 from homeassistant.core import callback
 from homeassistant.helpers.selector import (
+    DeviceSelector,
+    DeviceSelectorConfig,
     SelectOptionDict,
     SelectSelector,
     SelectSelectorConfig,
@@ -23,6 +25,7 @@ from .const import (
     COLORS,
     CONF_BODY,
     CONF_COLOR,
+    CONF_ESPHOME_DEVICE,
     CONF_IDENTIFIER,
     CONF_SOURCE,
     CONF_STYLE,
@@ -37,7 +40,9 @@ from .discovery import Vehicle, async_find_vehicles
 from .roles import BODIES, guess_body
 
 
-def appearance_schema(body: str, color: str, style: str = DEFAULT_STYLE) -> vol.Schema:
+def appearance_schema(
+    body: str, color: str, style: str = DEFAULT_STYLE, esphome_device: str = ""
+) -> vol.Schema:
     """Form fields for the look of the car."""
     return vol.Schema(
         {
@@ -62,6 +67,10 @@ def appearance_schema(body: str, color: str, style: str = DEFAULT_STYLE) -> vol.
                     mode=SelectSelectorMode.LIST,
                 )
             ),
+            # The ESPHome Tesla BLE device of this car, if there is one.
+            vol.Optional(
+                CONF_ESPHOME_DEVICE, description={"suggested_value": esphome_device}
+            ): DeviceSelector(DeviceSelectorConfig(integration="esphome")),
         }
     )
 
@@ -73,6 +82,8 @@ def appearance_options(user_input: dict[str, Any]) -> dict[str, Any]:
         CONF_COLOR: user_input[CONF_COLOR],
         CONF_STYLE: user_input.get(CONF_STYLE, DEFAULT_STYLE),
     }
+    if user_input.get(CONF_ESPHOME_DEVICE):
+        options[CONF_ESPHOME_DEVICE] = user_input[CONF_ESPHOME_DEVICE]
     return options
 
 
@@ -176,5 +187,6 @@ class TeslaDashboardOptionsFlow(OptionsFlow):
                 style
                 if (style := options.get(CONF_STYLE)) in STYLES
                 else DEFAULT_STYLE,
+                options.get(CONF_ESPHOME_DEVICE, ""),
             ),
         )

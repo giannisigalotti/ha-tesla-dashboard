@@ -14,10 +14,12 @@
         "data": {
           "body": "Disegno",
           "color": "Colore",
-          "style": "Stile"
+          "style": "Stile",
+          "esphome_device": "Dispositivo ESPHome (Bluetooth, facoltativo)"
         },
         "data_description": {
-          "style": "Automatico: l'auto del configuratore Tesla, disegnata se l'immagine non si carica."
+          "style": "Automatico: l'auto del configuratore Tesla, disegnata se l'immagine non si carica.",
+          "esphome_device": "Il dispositivo Tesla BLE di questa auto, se ce l'hai: i suoi controlli e dati di ricarica si possono usare dalla card."
         }
       }
     },
@@ -33,10 +35,12 @@
         "data": {
           "body": "Disegno",
           "color": "Colore",
-          "style": "Stile"
+          "style": "Stile",
+          "esphome_device": "Dispositivo ESPHome (Bluetooth, facoltativo)"
         },
         "data_description": {
-          "style": "Automatico: l'auto del configuratore Tesla, disegnata se l'immagine non si carica."
+          "style": "Automatico: l'auto del configuratore Tesla, disegnata se l'immagine non si carica.",
+          "esphome_device": "Il dispositivo Tesla BLE di questa auto, se ce l'hai: i suoi controlli e dati di ricarica si possono usare dalla card."
         },
         "description": "Come compare l'auto nella dashboard."
       }

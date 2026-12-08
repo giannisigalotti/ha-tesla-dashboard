@@ -13,6 +13,7 @@ CONF_VEHICLE = "vehicle"
 CONF_BODY = "body"
 CONF_COLOR = "color"
 CONF_STYLE = "style"
+CONF_ESPHOME_DEVICE = "esphome_device"
 
 COLORS = ("white", "black", "silver", "grey", "blue", "red")
 DEFAULT_COLOR = "white"
@@ -27,4 +28,5 @@ SOURCE_NAMES = {
     "teslemetry": "Teslemetry",
     "tessie": "Tessie",
     "tesla_custom": "Tesla Custom Integration",
+    "esphome": "ESPHome (Bluetooth)",
 }

@@ -1271,6 +1271,7 @@ const SOURCE_NAMES = {
   teslemetry: "Teslemetry",
   tessie: "Tessie",
   tesla_custom: "Tesla Custom Integration",
+  esphome: "ESPHome (Bluetooth)",
 };
 
 const EDITOR_TEXT = {
@@ -1299,6 +1300,7 @@ const EDITOR_TEXT = {
     charge: "Solo ricarica",
     controls: "Solo comandi",
     climate: "Solo clima",
+    source: "Dati da",
     commands: "Comandi da",
     buttons: "Pulsanti",
     buttonsHelp: "Ogni pulsante usa l'entità della sorgente scelta; puoi cambiarla qui.",
@@ -1353,6 +1355,7 @@ const EDITOR_TEXT = {
     charge: "Charge only",
     controls: "Controls only",
     climate: "Climate only",
+    source: "Data from",
     commands: "Commands from",
     buttons: "Buttons",
     buttonsHelp: "Every button uses the entity of the chosen source; change it here.",
@@ -1414,8 +1417,19 @@ export function buttonEntities(vehicle, commands) {
 }
 
 /** The car as a card shows it: buttons from the chosen source and the card overrides. */
+/**
+ * The car as seen from one source integration (the same car can come from
+ * Tesla Fleet and from Tesla Custom). ESPHome only has a few roles, so it is
+ * only used for commands, never as the source of the data.
+ */
+export function withSource(vehicle, source) {
+  const other = source && source !== "esphome" && (vehicle.sources || []).find((x) => x.source === source);
+  return other ? { ...vehicle, source: other.source, entities: other.entities } : vehicle;
+}
+
 export function cardVehicle(vehicle, config) {
   const cfg = config || {};
+  vehicle = withSource(vehicle, cfg.source);
   const entities = { ...vehicle.entities, ...buttonEntities(vehicle, cfg.commands) };
   for (const [role, id] of Object.entries(cfg.buttons || {})) {
     if (BUTTON_ROLES[role] && id) entities[role] = id;
@@ -1443,7 +1457,8 @@ class TeslaDashboardCardEditor extends HTMLElement {
   }
 
   _vehicle(config) {
-    return pickVehicle(this._vehicles || [], config.vehicle);
+    const v = pickVehicle(this._vehicles || [], config.vehicle);
+    return v && withSource(v, config.source);
   }
 
   /** Values of the first fields of the form (the ones that are not about the commands). */
@@ -1484,16 +1499,35 @@ class TeslaDashboardCardEditor extends HTMLElement {
     const v = this._vehicle(cfg);
     const defaults = v ? buttonEntities(v, cfg.commands) : {};
     const sources = v ? (v.sources || []).filter((s) => s.source !== v.source) : [];
+    // Where the data can come from: any source with the whole car (not ESPHome).
+    const dataSources = v ? (v.sources || []).filter((s) => s.source !== "esphome") : [];
     const option = (value, label) => ({ value, label });
     this._form.hass = this._hass;
     this._form.data = {
       ...cfg,
       ...this._leadData(cfg),
+      source: cfg.source || "default",
       commands: cfg.commands || "default",
       buttons: { ...defaults, ...(cfg.buttons || {}) },
     };
     this._form.schema = [
       ...this._leadFields(T, option),
+      ...(v && dataSources.length > 1
+        ? [
+            {
+              name: "source",
+              selector: {
+                select: {
+                  mode: "dropdown",
+                  options: [
+                    option("default", T.asOptions),
+                    ...dataSources.map((x) => option(x.source, SOURCE_NAMES[x.source] || x.source)),
+                  ],
+                },
+              },
+            },
+          ]
+        : []),
       ...(v
         ? [
             {
@@ -1528,6 +1562,7 @@ class TeslaDashboardCardEditor extends HTMLElement {
     const cfg = { ...value };
     if (cfg.style === "default") delete cfg.style;
     if (cfg.commands === "default") delete cfg.commands;
+    if (cfg.source === "default") delete cfg.source;
     if (cfg.view === "main") delete cfg.view;
     const v = this._vehicle(cfg);
     const sameCar = cfg.vehicle === this._config.vehicle;
@@ -1591,6 +1626,7 @@ export function vehicleSections(vehicles, L, config = {}) {
     for (const group of groups) {
       const extra = {};
       if (config.commands) extra.commands = config.commands;
+      if (config.source) extra.source = config.source;
       if (config.style && config.style !== "default") extra.style = config.style;
       const cards = sectionCards(v, group, L, extra);
       if (!cards.length) continue;
@@ -1659,6 +1695,7 @@ class TeslaViewEditor extends HTMLElement {
     const nested = Array.isArray(cfg.parts) && cfg.parts.some(Array.isArray);
     // Commands can come from any source integration one of the cars has.
     const sources = [...new Set(this._vehicles.flatMap((v) => (v.sources || []).map((x) => x.source)))];
+    const dataSources = sources.filter((x) => x !== "esphome");
     this._form.hass = this._hass;
     this._form.data = {
       ...cfg,
@@ -1666,6 +1703,7 @@ class TeslaViewEditor extends HTMLElement {
       style: cfg.style || "default",
       parts: nested ? DEFAULT_PARTS : cfg.parts || DEFAULT_PARTS,
       columns: String(cfg.columns || "auto"),
+      source: cfg.source || "default",
       commands: cfg.commands || "default",
     };
     this._form.schema = [
@@ -1704,6 +1742,19 @@ class TeslaViewEditor extends HTMLElement {
           },
         },
       },
+      ...(dataSources.length > 1
+        ? [
+            {
+              name: "source",
+              selector: {
+                select: {
+                  mode: "dropdown",
+                  options: [option("default", T.asOptions), ...dataSources.map((x) => option(x, SOURCE_NAMES[x] || x))],
+                },
+              },
+            },
+          ]
+        : []),
       {
         name: "commands",
         selector: {
@@ -1735,6 +1786,7 @@ class TeslaViewEditor extends HTMLElement {
     if (cfg.columns === "auto") delete cfg.columns;
     else cfg.columns = Number(cfg.columns);
     if (cfg.commands === "default") delete cfg.commands;
+    if (cfg.source === "default") delete cfg.source;
     if (this._nested) cfg.parts = this._config.parts;
     for (const k of Object.keys(cfg)) {
       if (cfg[k] === "" || cfg[k] == null || (Array.isArray(cfg[k]) && !cfg[k].length)) delete cfg[k];
@@ -1789,6 +1841,7 @@ class TeslaSectionStrategy extends HTMLElement {
     const parts = Array.isArray(cfg.parts) && cfg.parts.length ? cfg.parts : DEFAULT_PARTS;
     const extra = {};
     if (cfg.commands) extra.commands = cfg.commands;
+    if (cfg.source) extra.source = cfg.source;
     if (cfg.style && cfg.style !== "default") extra.style = cfg.style;
     if (cfg.buttons && Object.keys(cfg.buttons).length) extra.buttons = cfg.buttons;
     return { type: "grid", cards: sectionCards(v, parts, L, extra) };

@@ -25,6 +25,8 @@ SOURCE_TESLA_FLEET = "tesla_fleet"
 SOURCE_TESLEMETRY = "teslemetry"
 SOURCE_TESSIE = "tessie"
 SOURCE_TESLA_CUSTOM = "tesla_custom"
+# Not a source of cars: an ESPHome device (Tesla BLE) the user links to a car.
+SOURCE_ESPHOME = "esphome"
 
 FLEET_FAMILY = (SOURCE_TESLA_FLEET, SOURCE_TESLEMETRY, SOURCE_TESSIE)
 SUPPORTED_SOURCES = (*FLEET_FAMILY, SOURCE_TESLA_CUSTOM)
@@ -188,9 +190,26 @@ TESLA_CUSTOM_ADAPTER: Adapter = {
     SEAT_HEATER_REAR_RIGHT: ("select", ("heated_seat_rear_right",)),
 }
 
+# ESPHome "Tesla BLE" firmware (esphome-tesla-ble): the car over Bluetooth. It has
+# no lock, climate or openings, so it only covers part of the roles.
+ESPHOME_ADAPTER: Adapter = {
+    BATTERY_LEVEL: ("sensor", ("battery",)),
+    CHARGING: ("sensor", ("charging",)),
+    CHARGER_POWER: ("sensor", ("charger_power",)),
+    CHARGE_LIMIT: ("number", ("charging_limit",)),
+    CHARGE_CURRENT: ("number", ("charging_amps",)),
+    CHARGE_CABLE: ("binary_sensor", ("charger",)),
+    CHARGE_PORT_DOOR: ("binary_sensor", ("charge_flap",)),
+    DOORS: ("binary_sensor", ("doors",)),
+    ASLEEP: ("binary_sensor", ("asleep",)),
+    USER_PRESENT: ("binary_sensor", ("user_present",)),
+    REFRESH: ("button", ("force_data_update",)),
+}
+
 ADAPTERS: Mapping[str, Adapter] = {
     **dict.fromkeys(FLEET_FAMILY, FLEET_ADAPTER),
     SOURCE_TESLA_CUSTOM: TESLA_CUSTOM_ADAPTER,
+    SOURCE_ESPHOME: ESPHOME_ADAPTER,
 }
 
 # A device is a car (not a Powerwall or a Wall Connector) when it has this role.
@@ -214,6 +233,10 @@ class EntityInfo:
 
 def entity_keys(source: str, entity: EntityInfo) -> set[str]:
     """Return the keys an entity can be matched by."""
+    if source == SOURCE_ESPHOME:
+        # ESPHome unique ids are "<mac>/<index>/<platform>/<name>".
+        name = entity.unique_id.rsplit("/", 1)[-1]
+        return {name.strip().lower().replace(" ", "_")}
     keys = {entity.translation_key} if entity.translation_key else set()
     separator = "_" if source == SOURCE_TESLA_CUSTOM else "-"
     if separator in entity.unique_id:

@@ -86,3 +86,28 @@ def test_vehicle_vin() -> None:
     fleet = [EntityInfo("sensor.car_battery", f"{vin}-charge_state_battery_level")]
     assert roles.vehicle_vin("tessie", "car", fleet) == vin
     assert roles.vehicle_vin("tesla_custom", "1234567890", []) is None
+
+
+def test_esphome_tesla_ble() -> None:
+    """ESPHome entities are matched by the name part of their unique id."""
+    mac = "AA:BB:CC:DD:EE:FF/0"
+    entities = [
+        EntityInfo("sensor.ble_battery", f"{mac}/sensor/Battery"),
+        EntityInfo("sensor.ble_charging", f"{mac}/text_sensor/Charging"),
+        EntityInfo("switch.ble_charging", f"{mac}/switch/Charging"),
+        EntityInfo("number.ble_amps", f"{mac}/number/Charging Amps"),
+        EntityInfo("number.ble_limit", f"{mac}/number/Charging Limit"),
+        EntityInfo("binary_sensor.ble_flap", f"{mac}/binary_sensor/Charge Flap"),
+        EntityInfo("button.ble_refresh", f"{mac}/button/Force data update"),
+        EntityInfo("sensor.ble_uptime", f"{mac}/sensor/Uptime"),
+    ]
+    assert resolve_roles("esphome", entities) == {
+        roles.BATTERY_LEVEL: "sensor.ble_battery",
+        roles.CHARGING: "sensor.ble_charging",
+        roles.CHARGE_CURRENT: "number.ble_amps",
+        roles.CHARGE_LIMIT: "number.ble_limit",
+        roles.CHARGE_PORT_DOOR: "binary_sensor.ble_flap",
+        roles.REFRESH: "button.ble_refresh",
+    }
+    # It is not a source of cars.
+    assert "esphome" not in roles.SUPPORTED_SOURCES

@@ -11,13 +11,15 @@ from homeassistant.core import HomeAssistant, callback
 from .const import (
     CONF_BODY,
     CONF_COLOR,
+    CONF_ESPHOME_DEVICE,
     CONF_IDENTIFIER,
     CONF_SOURCE,
     CONF_STYLE,
     DEFAULT_STYLE,
     DOMAIN,
 )
-from .discovery import async_find_vehicles, async_get_vehicle
+from .discovery import async_esphome_roles, async_find_vehicles, async_get_vehicle
+from .roles import SOURCE_ESPHOME
 
 WS_VEHICLES = f"{DOMAIN}/vehicles"
 
@@ -39,6 +41,19 @@ def vehicles_payload(hass: HomeAssistant) -> list[dict[str, Any]]:
         vehicle = async_get_vehicle(
             hass, entry.data[CONF_SOURCE], entry.data[CONF_IDENTIFIER]
         )
+        sources = [
+            {"source": other.source, "entities": other.roles}
+            for other in everything
+            if vehicle
+            and (
+                other.device_id == vehicle.device_id
+                or (vehicle.vin is not None and other.vin == vehicle.vin)
+            )
+        ]
+        # An ESPHome (Tesla BLE) device the user linked to this car in the options.
+        device_id = entry.options.get(CONF_ESPHOME_DEVICE)
+        if device_id and (roles := async_esphome_roles(hass, device_id)):
+            sources.append({"source": SOURCE_ESPHOME, "entities": roles})
         payload.append(
             {
                 "entry_id": entry.entry_id,
@@ -52,15 +67,7 @@ def vehicles_payload(hass: HomeAssistant) -> list[dict[str, Any]]:
                 "entities": vehicle.roles if vehicle else {},
                 # The same car in every source integration (matched by VIN):
                 # the card can take its commands from another one.
-                "sources": [
-                    {"source": other.source, "entities": other.roles}
-                    for other in everything
-                    if vehicle
-                    and (
-                        other.device_id == vehicle.device_id
-                        or (vehicle.vin is not None and other.vin == vehicle.vin)
-                    )
-                ],
+                "sources": sources,
             }
         )
     return payload

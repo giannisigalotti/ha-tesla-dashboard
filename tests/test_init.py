@@ -123,3 +123,39 @@ async def test_card_is_served(
     resp = await client.get(FRONTEND_URL)
     assert resp.status == 200
     assert "tesla-dashboard-card" in await resp.text()
+
+
+async def test_websocket_esphome_source(
+    hass: HomeAssistant, sources: Sources, hass_ws_client
+) -> None:
+    """An ESPHome device linked in the options shows up as one more source."""
+    esphome_entry = MockConfigEntry(domain="esphome", title="BLE")
+    esphome_entry.add_to_hass(hass)
+    device = dr.async_get(hass).async_get_or_create(
+        config_entry_id=esphome_entry.entry_id,
+        identifiers={("esphome", "AA:BB:CC:DD:EE:FF")},
+        name="Tesla BLE",
+    )
+    er.async_get(hass).async_get_or_create(
+        "number",
+        "esphome",
+        "AA:BB:CC:DD:EE:FF/0/number/Charging Limit",
+        config_entry=esphome_entry,
+        device_id=device.id,
+        suggested_object_id="ble_charging_limit",
+    )
+    car = _entry("tesla_fleet", FLEET_VIN, "model_3", "red")
+    car.add_to_hass(hass)
+    hass.config_entries.async_update_entry(
+        car, options={**car.options, "esphome_device": device.id}
+    )
+    assert await hass.config_entries.async_setup(car.entry_id)
+    await hass.async_block_till_done()
+
+    client = await hass_ws_client(hass)
+    await client.send_json_auto_id({"type": "tesla_dashboard/vehicles"})
+    msg = await client.receive_json()
+    (result,) = msg["result"]
+    by_source = {s["source"]: s["entities"] for s in result["sources"]}
+    assert by_source["esphome"] == {"charge_limit": "number.ble_charging_limit"}
+    assert "tesla_fleet" in by_source

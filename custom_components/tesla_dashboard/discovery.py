@@ -8,6 +8,7 @@ from homeassistant.core import HomeAssistant
 from homeassistant.helpers import device_registry as dr, entity_registry as er
 
 from .roles import (
+    SOURCE_ESPHOME,
     SUPPORTED_SOURCES,
     EntityInfo,
     is_vehicle,
@@ -64,6 +65,22 @@ def _vehicle_from_device(
         roles=roles,
         vin=vehicle_vin(source, str(identifier), entities),
     )
+
+
+def async_esphome_roles(hass: HomeAssistant, device_id: str) -> dict[str, str]:
+    """Roles of an ESPHome (Tesla BLE) device the user linked to a car."""
+    ent_reg = er.async_get(hass)
+    entities = [
+        EntityInfo(
+            entity_id=entry.entity_id,
+            unique_id=entry.unique_id,
+            translation_key=entry.translation_key,
+            disabled=entry.disabled,
+        )
+        for entry in er.async_entries_for_device(ent_reg, device_id)
+        if entry.platform == "esphome"
+    ]
+    return resolve_roles(SOURCE_ESPHOME, entities)
 
 
 def async_find_vehicles(hass: HomeAssistant) -> list[Vehicle]:
