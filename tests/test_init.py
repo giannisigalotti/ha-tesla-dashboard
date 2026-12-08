@@ -4,11 +4,12 @@ from __future__ import annotations
 
 from homeassistant.config_entries import ConfigEntryState
 from homeassistant.core import HomeAssistant
+from homeassistant.helpers import device_registry as dr, entity_registry as er
 from pytest_homeassistant_custom_component.common import MockConfigEntry
 
 from custom_components.tesla_dashboard.const import DOMAIN, FRONTEND_URL
 
-from .conftest import CUSTOM_ID, FLEET_VIN, Sources
+from .conftest import CUSTOM_ID, CUSTOM_VIN, FLEET_VIN, Sources
 
 
 def _entry(source: str, identifier: str, body: str, color: str) -> MockConfigEntry:
@@ -57,6 +58,48 @@ async def test_websocket_vehicles(
     assert custom_car["entities"]["doors"] == "binary_sensor.test_model_y_doors"
     assert custom_car["entities"]["lock"] == "lock.test_model_y_doors"
     assert custom_car["entities"]["asleep"] == "binary_sensor.test_model_y_asleep"
+
+
+async def test_same_car_in_two_sources(
+    hass: HomeAssistant, sources: Sources, hass_ws_client
+) -> None:
+    """A car also seen by Tesla Fleet can take its commands from there."""
+    dev_reg = dr.async_get(hass)
+    ent_reg = er.async_get(hass)
+    fleet_entry = hass.config_entries.async_entries("tesla_fleet")[0]
+    twin = dev_reg.async_get_or_create(
+        config_entry_id=fleet_entry.entry_id,
+        identifiers={("tesla_fleet", CUSTOM_VIN.upper())},
+        manufacturer="Tesla",
+        model="Model Y",
+        name="Twin",
+    )
+    for domain, key in (
+        ("sensor", "charge_state_battery_level"),
+        ("cover", "vehicle_state_ft"),
+    ):
+        ent_reg.async_get_or_create(
+            domain,
+            "tesla_fleet",
+            f"{CUSTOM_VIN.upper()}-{key}",
+            config_entry=fleet_entry,
+            device_id=twin.id,
+            translation_key=key,
+            suggested_object_id=f"twin_{key}",
+        )
+    entry = _entry("tesla_custom", str(CUSTOM_ID), "model_y", "red")
+    entry.add_to_hass(hass)
+    assert await hass.config_entries.async_setup(entry.entry_id)
+    await hass.async_block_till_done()
+
+    client = await hass_ws_client(hass)
+    await client.send_json_auto_id({"type": "tesla_dashboard/vehicles"})
+    msg = await client.receive_json()
+    car = msg["result"][0]
+    sources_by_name = {s["source"]: s["entities"] for s in car["sources"]}
+    assert set(sources_by_name) == {"tesla_custom", "tesla_fleet"}
+    assert sources_by_name["tesla_fleet"]["frunk"] == "cover.twin_vehicle_state_ft"
+    assert sources_by_name["tesla_custom"]["frunk"] == "cover.test_model_y_frunk"
 
 
 async def test_missing_vehicle_retries(hass: HomeAssistant) -> None:

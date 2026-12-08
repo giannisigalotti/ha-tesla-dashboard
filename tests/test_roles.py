@@ -72,3 +72,17 @@ def test_guess_body() -> None:
     assert roles.guess_body("Model Y") == roles.BODY_MODEL_Y
     assert roles.guess_body("Model X") == roles.BODY_MODEL_Y
     assert roles.guess_body(None) == roles.BODY_MODEL_Y
+
+
+def test_vehicle_vin() -> None:
+    """The VIN comes from the identifier or, for tesla_custom, the unique ids."""
+    vin = "5YJ3E7EB0LF000001"
+    assert roles.vehicle_vin("tesla_fleet", vin.lower(), []) == vin
+    custom = [
+        EntityInfo("sensor.car_battery", f"{vin.lower()}_battery"),
+        EntityInfo("sensor.car_other", "something_else"),
+    ]
+    assert roles.vehicle_vin("tesla_custom", "1234567890", custom) == vin
+    fleet = [EntityInfo("sensor.car_battery", f"{vin}-charge_state_battery_level")]
+    assert roles.vehicle_vin("tessie", "car", fleet) == vin
+    assert roles.vehicle_vin("tesla_custom", "1234567890", []) is None

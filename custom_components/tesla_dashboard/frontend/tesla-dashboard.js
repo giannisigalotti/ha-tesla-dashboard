@@ -13,8 +13,9 @@
  * the WebSocket command `tesla_dashboard/vehicles`. The card only reads them:
  * tapping a part of the car opens the entity dialog of Home Assistant.
  *
- * The drawings are original SVG, coloured with the colour chosen in the
- * integration options.
+ * Three styles: "photo" (the user's own pictures), "studio" (Tesla's
+ * configurator pictures, loaded on the fly) and "drawing" (our own 3D drawings,
+ * coloured with the colour chosen in the integration options).
  */
 
 const VERSION = "0.1.0";
@@ -202,255 +203,710 @@ export function vehicleState(hass, entities) {
   };
 }
 
-// --- Drawings ----------------------------------------------------------------
-// Side views, facing left (the left side of the car, with the charge port).
-// Proportions follow the real cars at 1 unit = 12.5 mm, ground at y = 140.
+// --- Drawn cars ----------------------------------------------------------------
+// Our own drawings, used by the "drawing" style and when Tesla's picture does
+// not load. Each car is a small 3D model made of cross-sections along its
+// length (millimetres: x from the front bumper backwards, y to the right, z
+// up), seen by three cameras (front 3/4, side, rear 3/4) and shaded in the
+// colour of the car. Frunk and trunk open in 3D: both positions are in the
+// picture and CSS fades from one to the other, like the charge port and cable.
 
-const BODIES = {
+const MODELS = {
   model_3: {
-    viewBox: "2 14 394 132",
-    wheels: [
-      [79, 113],
-      [309, 113],
-    ],
-    tire: 27,
-    arch: 31,
-    bottom: 128,
-    body:
-      "M51.9 128 L24 128 C17 128 13 122 12.5 114 L12 104 C12 94 16 88 26 85 " +
-      "C60 76 110 66 146 60 C168 46 186 34 206 29 C226 25 252 25 268 28 " +
-      "C302 35 338 48 366 56 C376 58 382 61 384 66 L387 100 " +
-      "C387 116 382 128 370 128 L336.1 128 A31 31 0 1 0 281.9 128 " +
-      "L106.1 128 A31 31 0 1 0 51.9 128 Z",
-    glass:
-      "M150 62 C170 48 188 36 208 31 C228 27 252 27 266 30 " +
-      "C292 35 318 45 340 54 L320 57 C270 59 200 61 150 62 Z",
-    roofGlass: "M206 31 C226 27.5 252 27.5 266 30",
-    led: "M18 89 C28 85 40 82 52 80",
-    pillars: ["M246 29 L246 61"],
-    seams: [
-      "M150 63 C148 84 150 106 156 125",
-      "M246 61 L246 125",
-      "M318 57 C321 68 320 78 312 82",
-      "M26 85 C60 76 110 66 146 60",
-      "M340 55 C352 57 362 60 368 62",
-    ],
-    handles: [
-      [192, 70],
-      [282, 67],
-    ],
-    doorFront: "M150 62 L246 61 L246 125 L156 125 C150 106 148 84 150 62 Z",
-    doorRear: "M246 61 L318 57 C321 68 320 78 312 82 C296 84 284 98 282 125 L246 125 Z",
-    hood: "M26 85 C60 76 110 66 146 60 L146 66 C110 72 60 82 28 91 Z",
-    hoodPivot: [146, 60],
-    hoodAngle: 14,
-    lid:
-      "M340 54 C350 54 360 55 366 56 C376 58 382 61 384 66 L382 72 " +
-      "C370 66 356 62 340 60 Z",
-    lidPivot: [340, 56],
-    lidAngle: -28,
-    port: [361, 66, 9, 6],
-    mirror: "M150 58 C155 51 166 50 170 54 L168 60 C162 60 155 60 150 60 Z",
-    headlight: "M16 90 C24 86 38 82 54 79 L53 83 C40 86 27 90 17 94 Z",
-    taillight: "M362 58 C372 60 380 62 384 66 L384 72 C376 68 368 65 360 64 Z",
-    intake: "M13 116 C17 121 22 123 30 124 L46 124 L46 121 C31 121 22 119 15 113 Z",
-    rocker: "M106 128 L282 128 L282 123 C220 122 160 122 106 123 Z",
-    beltline: "M30 92 C120 78 250 70 380 70",
+    length: 4694,
+    axles: [840, 3715],
+    wheel: 334,
+    tread: 235,
+    track: 1580,
+    // [x, value] along the length: centre line of the top, beltline (where the
+    // side meets the glass or the hood), bottom, half width, half width of the top.
+    top: [[0, 540], [25, 610], [80, 668], [200, 716], [500, 772], [900, 828], [1330, 905], [1500, 1035], [1800, 1240], [2100, 1392], [2400, 1440], [2750, 1436], [3050, 1392], [3400, 1262], [3800, 1092], [4200, 1062], [4520, 1044], [4612, 1028], [4668, 962], [4694, 862]],
+    belt: [[0, 512], [25, 580], [80, 632], [200, 680], [500, 736], [900, 790], [1330, 868], [1800, 900], [2500, 925], [3200, 968], [3800, 1004], [4200, 1000], [4520, 990], [4612, 975], [4668, 918], [4694, 842]],
+    bottom: [[0, 410], [40, 300], [100, 250], [250, 205], [840, 155], [2300, 138], [3715, 152], [4400, 232], [4694, 420]],
+    width: [[0, 260], [40, 500], [120, 680], [250, 790], [450, 862], [800, 908], [1300, 925], [3500, 925], [4100, 915], [4450, 880], [4600, 822], [4664, 742], [4694, 620]],
+    roof: [[0, 300], [150, 620], [700, 712], [1330, 722], [1800, 650], [2400, 600], [3050, 600], [3500, 640], [3800, 700], [4300, 702], [4600, 642], [4694, 480]],
+    cowl: 1330,
+    glassEnd: 3800,
+    hood: [235, 1330],
+    deck: { from: 3800, corner: 4632, above: 720, angle: 46 },
+    port: [4532, 905],
+    doors: [1345, 2470, 3330],
   },
   model_y: {
-    viewBox: "2 2 412 144",
-    wheels: [
-      [81, 111],
-      [312, 111],
-    ],
-    tire: 29,
-    arch: 33,
-    bottom: 125,
-    body:
-      "M51.1 125 L24 125 C17 125 12 119 12 111 L12 98 C12 88 16 80 26 77 " +
-      "C60 68 106 58 140 52 C160 36 180 22 204 15 C224 10 246 10 262 12 " +
-      "C296 16 330 26 352 38 C362 46 370 54 376 62 L383 96 " +
-      "C385 114 380 125 368 125 L341.9 125 A33 33 0 1 0 282.1 125 " +
-      "L110.9 125 A33 33 0 1 0 51.1 125 Z",
-    glass:
-      "M146 54 C166 40 184 26 206 19 C224 14 246 13 262 15 " +
-      "C292 19 318 28 338 40 C342 44 344 48 344 52 L320 52 " +
-      "C260 53 200 54 146 54 Z",
-    roofGlass: "M206 18 C224 13.5 246 12.5 262 14.5",
-    led: "M17 82 C27 78 40 75 54 72",
-    pillars: ["M240 15 L240 53", "M318 30 L318 52"],
-    seams: [
-      "M146 55 C144 78 146 100 152 122",
-      "M240 53 L240 122",
-      "M320 52 C324 64 324 74 316 78",
-      "M26 77 C60 68 106 58 140 52",
-      "M338 36 C350 42 360 50 366 58 L372 92",
-    ],
-    handles: [
-      [186, 62],
-      [276, 60],
-    ],
-    doorFront: "M146 54 L240 53 L240 122 L152 122 C146 100 144 78 146 54 Z",
-    doorRear: "M240 53 L320 52 C324 64 324 74 316 78 C298 80 286 96 284 122 L240 122 Z",
-    hood: "M26 77 C60 68 106 58 140 52 L140 58 C106 64 60 74 28 83 Z",
-    hoodPivot: [140, 52],
-    hoodAngle: 14,
-    lid:
-      "M338 34 C344 36 348 37 352 38 C362 46 370 54 376 62 L382 92 " +
-      "L370 92 L364 62 C360 54 350 46 338 40 Z",
-    lidPivot: [338, 34],
-    lidAngle: -30,
-    port: [362, 66, 9, 6],
-    mirror: "M146 50 C151 43 162 42 166 46 L164 52 C158 52 151 52 146 52 Z",
-    headlight: "M15 83 C24 78 38 74 56 71 L55 75 C40 78 27 82 16 87 Z",
-    taillight: "M356 52 C366 55 374 59 378 64 L379 70 C372 66 364 62 354 60 Z",
-    intake: "M13 112 C17 118 22 120 30 121 L46 121 L46 118 C31 118 22 116 15 109 Z",
-    rocker: "M110.9 125 L282.1 125 L282.1 120 C220 119 160 119 110.9 120 Z",
-    beltline: "M28 84 C120 68 250 58 380 64",
+    length: 4751,
+    axles: [890, 3780],
+    wheel: 355,
+    tread: 255,
+    track: 1636,
+    top: [[0, 660], [25, 740], [80, 805], [200, 852], [500, 912], [900, 975], [1300, 1062], [1500, 1215], [1800, 1440], [2100, 1590], [2450, 1628], [2900, 1622], [3300, 1584], [3700, 1490], [4100, 1370], [4450, 1262], [4600, 1222], [4672, 1196], [4712, 1120], [4751, 930]],
+    belt: [[0, 622], [25, 700], [80, 758], [200, 800], [500, 858], [900, 918], [1300, 1000], [1900, 1036], [2600, 1058], [3300, 1086], [3800, 1098], [4200, 1100], [4600, 1100], [4672, 1080], [4712, 1010], [4751, 880]],
+    bottom: [[0, 450], [40, 340], [100, 285], [250, 232], [890, 178], [2300, 166], [3780, 178], [4450, 262], [4751, 452]],
+    width: [[0, 280], [40, 520], [120, 712], [250, 822], [450, 896], [800, 945], [1300, 960], [3500, 960], [4100, 950], [4450, 915], [4620, 860], [4710, 780], [4751, 660]],
+    roof: [[0, 320], [150, 650], [700, 742], [1300, 762], [1850, 690], [2500, 655], [3200, 655], [3700, 662], [4400, 690], [4620, 660], [4751, 520]],
+    cowl: 1300,
+    glassEnd: 4560,
+    hood: [255, 1300],
+    deck: { from: 3460, corner: 4600, above: 640, angle: 72 },
+    port: [4575, 990],
+    doors: [1365, 2500, 3390],
   },
 };
 
-const ORANGE = "#ff9800";
+/** Smooth curve through [x, y] points, without overshoot (monotone cubic). */
+function smoothCurve(points) {
+  const n = points.length;
+  const xs = points.map((p) => p[0]);
+  const ys = points.map((p) => p[1]);
+  const d = [];
+  for (let i = 0; i < n - 1; i++) d.push((ys[i + 1] - ys[i]) / (xs[i + 1] - xs[i]));
+  const m = [d[0]];
+  for (let i = 1; i < n - 1; i++) m.push(d[i - 1] * d[i] <= 0 ? 0 : (d[i - 1] + d[i]) / 2);
+  m.push(d[n - 2]);
+  for (let i = 0; i < n - 1; i++) {
+    if (d[i] === 0) {
+      m[i] = 0;
+      m[i + 1] = 0;
+      continue;
+    }
+    const a = m[i] / d[i];
+    const b = m[i + 1] / d[i];
+    const s = a * a + b * b;
+    if (s > 9) {
+      const t = 3 / Math.sqrt(s);
+      m[i] = t * a * d[i];
+      m[i + 1] = t * b * d[i];
+    }
+  }
+  return (x) => {
+    if (x <= xs[0]) return ys[0];
+    if (x >= xs[n - 1]) return ys[n - 1];
+    let i = 0;
+    while (x > xs[i + 1]) i++;
+    const h = xs[i + 1] - xs[i];
+    const t = (x - xs[i]) / h;
+    const t2 = t * t;
+    const t3 = t2 * t;
+    return (
+      (2 * t3 - 3 * t2 + 1) * ys[i] + (t3 - 2 * t2 + t) * h * m[i] + (-2 * t3 + 3 * t2) * ys[i + 1] + (t3 - t2) * h * m[i + 1]
+    );
+  };
+}
 
-function wheel([cx, cy], r) {
-  const rim = r * 0.7;
-  const spoke = (a) =>
-    `<path d="M${cx - rim * 0.09} ${cy - rim * 0.22} L${cx - rim * 0.3} ${cy - rim * 0.94} ` +
-    `A${rim} ${rim} 0 0 1 ${cx + rim * 0.3} ${cy - rim * 0.94} L${cx + rim * 0.09} ${cy - rim * 0.22} Z" ` +
-    `transform="rotate(${a} ${cx} ${cy})" fill="url(#td-rim)"/>`;
-  return (
-    `<circle cx="${cx}" cy="${cy}" r="${r}" fill="#141517"/>` +
-    `<circle cx="${cx}" cy="${cy}" r="${r - 1.2}" fill="none" stroke="#2a2c30" stroke-width="1.4"/>` +
-    `<circle cx="${cx}" cy="${cy}" r="${rim}" fill="#25282d"/>` +
-    `<circle cx="${cx}" cy="${cy}" r="${rim * 0.8}" fill="#3a3f46"/>` +
-    [0, 72, 144, 216, 288].map(spoke).join("") +
-    `<circle cx="${cx}" cy="${cy}" r="${rim}" fill="none" stroke="#9aa1a9" stroke-width="1"/>` +
-    `<circle cx="${cx}" cy="${cy}" r="${rim * 0.22}" fill="url(#td-rim)" stroke="#2a2c30" stroke-width=".6"/>`
+const SUB = 2; // points of a section between two of its control points
+const SHOULDER = 4 * SUB; // index of the shoulder: above it, the glass or the hood
+const add = (a, b) => [a[0] + b[0], a[1] + b[1], a[2] + b[2]];
+const sub = (a, b) => [a[0] - b[0], a[1] - b[1], a[2] - b[2]];
+const mul = (a, k) => [a[0] * k, a[1] * k, a[2] * k];
+const dot = (a, b) => a[0] * b[0] + a[1] * b[1] + a[2] * b[2];
+const cross = (a, b) => [a[1] * b[2] - a[2] * b[1], a[2] * b[0] - a[0] * b[2], a[0] * b[1] - a[1] * b[0]];
+const unit = (a) => mul(a, 1 / (Math.hypot(a[0], a[1], a[2]) || 1));
+
+/** Catmull-Rom through the control points of a section, SUB points per span. */
+function spline(ctrl) {
+  const out = [];
+  const n = ctrl.length;
+  for (let i = 0; i < n - 1; i++) {
+    const p0 = ctrl[i - 1] || [2 * ctrl[0][0] - ctrl[1][0], 2 * ctrl[0][1] - ctrl[1][1]];
+    const [p1, p2] = [ctrl[i], ctrl[i + 1]];
+    const p3 = ctrl[i + 2] || [2 * p2[0] - p1[0], 2 * p2[1] - p1[1]];
+    for (let k = 0; k < SUB; k++) {
+      const t = k / SUB;
+      const t2 = t * t;
+      const t3 = t2 * t;
+      out.push(
+        [0, 1].map(
+          (c) =>
+            0.5 *
+            (2 * p1[c] + (-p0[c] + p2[c]) * t + (2 * p0[c] - 5 * p1[c] + 4 * p2[c] - p3[c]) * t2 + (-p0[c] + 3 * p1[c] - 3 * p2[c] + p3[c]) * t3),
+        ),
+      );
+    }
+  }
+  out.push(ctrl[n - 1]);
+  return out;
+}
+
+const MODEL_CACHE = new Map();
+
+function carModel(body) {
+  const key = MODELS[body] ? body : "model_y";
+  if (MODEL_CACHE.has(key)) return MODEL_CACHE.get(key);
+  const spec = MODELS[key];
+  const f = {};
+  for (const k of ["top", "belt", "bottom", "width", "roof"]) f[k] = smoothCurve(spec[k]);
+  const sections = new Map();
+  /** Points [half width, height] of the section at x, from the bottom to the roof centre. */
+  const section = (x) => {
+    const k = Math.round(x);
+    if (sections.has(k)) return sections.get(k);
+    const w = f.width(k);
+    const zb = f.bottom(k);
+    const zs = f.belt(k);
+    const zt = Math.max(f.top(k), zs + 24);
+    const rw = Math.min(f.roof(k), w * 0.95);
+    const hs = zs - zb;
+    const hu = zt - zs;
+    const ws = w * 0.955;
+    const pts = spline([
+      [w * 0.86, zb],
+      [w * 0.975, zb + 0.12 * hs],
+      [w, zb + 0.5 * hs],
+      [w * 0.985, zb + 0.86 * hs],
+      [ws, zs],
+      [ws + (rw - ws) * 0.55, zs + 0.42 * hu],
+      [rw, zt - 0.1 * hu],
+      [rw * 0.55, zt - 0.015 * hu],
+      [0, zt],
+    ]);
+    sections.set(k, pts);
+    return pts;
+  };
+  /** Half width of the body at x and height z (0 above the roof). */
+  const sideY = (x, z) => {
+    const s = section(x);
+    if (z <= s[0][1]) return s[0][0];
+    for (let j = 0; j < s.length - 1; j++) {
+      const [y0, z0] = s[j];
+      const [y1, z1] = s[j + 1];
+      if (z <= z1 && z1 > z0) return y0 + ((y1 - y0) * (z - z0)) / (z1 - z0);
+    }
+    return 0;
+  };
+  /** Point of the front (or rear) of the car at a lateral offset y and height z. */
+  const endPoint = (rear, y, z) => {
+    const L = spec.length;
+    const ay = Math.abs(y);
+    const edge = rear ? L : 0;
+    if (ay <= sideY(edge, z)) return [edge, y, z];
+    let lo = rear ? L - 1400 : 0;
+    let hi = rear ? L : 1400;
+    for (let i = 0; i < 24; i++) {
+      const mid = (lo + hi) / 2;
+      const wide = sideY(mid, z) >= ay;
+      if (rear ? wide : !wide) lo = mid;
+      else hi = mid;
+    }
+    return [(lo + hi) / 2, y, z];
+  };
+  const model = { ...spec, key, f, section, sideY, endPoint };
+  MODEL_CACHE.set(key, model);
+  return model;
+}
+
+/**
+ * A point on the left side of the car (y < 0):
+ *   ["s", x, z]  on the side at x and height z
+ *   ["f", y, z]  on the front, y from the centre (negative: left)
+ *   ["r", y, z]  on the rear
+ *   ["j", x, j]  on the section at x, at its point j (0 bottom ... top centre)
+ */
+function surfacePoint(m, p) {
+  const [kind, a, b] = p;
+  if (kind === "s") return [a, -m.sideY(a, b), b];
+  if (kind === "f") return m.endPoint(false, a, b);
+  if (kind === "r") return m.endPoint(true, a, b);
+  const s = m.section(a);
+  const j = Math.max(0, Math.min(s.length - 1, b));
+  const j0 = Math.floor(j);
+  const j1 = Math.min(s.length - 1, j0 + 1);
+  const t = j - j0;
+  return [a, -(s[j0][0] + (s[j1][0] - s[j0][0]) * t), s[j0][1] + (s[j1][1] - s[j0][1]) * t];
+}
+
+const mirrorY = (p) => [p[0], -p[1], p[2]];
+
+/** Point inside the car near p, to tell the outside of a surface. */
+function insidePoint(m, p) {
+  const x = Math.min(m.length - 450, Math.max(450, p[0]));
+  return [x, 0, (m.f.bottom(x) + m.f.top(x)) / 2];
+}
+
+/** Normal of a polygon (Newell), turned outwards. */
+function outerNormal(m, pts) {
+  let n = [0, 0, 0];
+  for (let i = 0; i < pts.length; i++) {
+    const a = pts[i];
+    const b = pts[(i + 1) % pts.length];
+    n = add(n, [(a[1] - b[1]) * (a[2] + b[2]), (a[2] - b[2]) * (a[0] + b[0]), (a[0] - b[0]) * (a[1] + b[1])]);
+  }
+  n = unit(n);
+  const c = mul(pts.reduce(add, [0, 0, 0]), 1 / pts.length);
+  return dot(n, sub(c, insidePoint(m, c))) < 0 ? mul(n, -1) : n;
+}
+
+/** Turn a point around a lateral axis (a hinge) at [x, z] by an angle in degrees. */
+function hinge(p, [hx, hz], deg) {
+  const a = (deg * Math.PI) / 180;
+  const dx = p[0] - hx;
+  const dz = p[2] - hz;
+  return [hx + dx * Math.cos(a) - dz * Math.sin(a), p[1], hz + dx * Math.sin(a) + dz * Math.cos(a)];
+}
+
+const CAMERAS = {
+  front: { az: 40, el: 13, end: -1 },
+  side: { az: 0, el: 5, end: -1 },
+  rear: { az: 42, el: 15, end: 1 },
+};
+
+function camera(m, name) {
+  const c = CAMERAS[name] || CAMERAS.front;
+  const a = (c.az * Math.PI) / 180;
+  const e = (c.el * Math.PI) / 180;
+  const target = [m.length / 2, 0, 640];
+  const toEye = [c.end * Math.sin(a) * Math.cos(e), -Math.cos(a) * Math.cos(e), Math.sin(e)];
+  const eye = add(target, mul(toEye, 16000));
+  const fwd = mul(toEye, -1);
+  const right = unit(cross(fwd, [0, 0, 1]));
+  const up = cross(right, fwd);
+  return {
+    eye,
+    project(p) {
+      const q = sub(p, eye);
+      const z = dot(q, fwd);
+      return [dot(q, right) / z, -dot(q, up) / z, z];
+    },
+  };
+}
+
+// Light and studio: a key light from the front left, a soft box above and a
+// dark floor, reflected by the paint (more at grazing angles) and the glass.
+const KEY_LIGHT = unit([-0.35, -0.55, 0.76]);
+const toLinear = (hex) => [1, 3, 5].map((i) => (parseInt(hex.slice(i, i + 2), 16) / 255) ** 2.2);
+const toHex = (c) =>
+  "#" + c.map((v) => Math.round(255 * Math.min(1, Math.max(0, v)) ** (1 / 2.2)).toString(16).padStart(2, "0")).join("");
+
+function studioLight(r) {
+  const z = r[2];
+  if (z > 0.42) return 1;
+  if (z > 0.06) return 0.34 + (0.66 * (z - 0.06)) / 0.36;
+  if (z > -0.04) return 0.05;
+  return 0.13;
+}
+
+function shade(base, n, view, material) {
+  const ndv = Math.max(0, dot(n, view));
+  const r = sub(mul(n, 2 * ndv), view);
+  const env = studioLight(r);
+  const diffuse = Math.max(0, dot(n, KEY_LIGHT));
+  const sky = 0.5 + 0.5 * n[2];
+  const spec = Math.max(0, dot(r, KEY_LIGHT)) ** 60;
+  if (material === "glass") {
+    const k = 0.03 + 0.3 * (1 - ndv) ** 4;
+    return base.map((c) => c * (0.5 + 0.5 * sky) + env * k * 0.4 + spec * 0.12);
+  }
+  if (material === "matte") return base.map((c) => c * (0.25 + 0.5 * diffuse + 0.25 * sky));
+  const fres = 0.05 + 0.5 * (1 - ndv) ** 4;
+  return base.map((c) => c * (0.16 + 0.58 * diffuse + 0.26 * sky) * (1 - fres) + env * fres + spec * 0.55);
+}
+
+const GLASS = toLinear("#0a0c0f");
+const DARK = "#07080a";
+
+/** One drawn car, cached: { svg (without state classes), spots }. */
+const DRAWING_CACHE = new Map();
+
+const W = 800;
+const H = 400;
+
+function carDrawing(body, color, view) {
+  const key = `${body}|${color}|${view}`;
+  if (DRAWING_CACHE.has(key)) return DRAWING_CACHE.get(key);
+  const m = carModel(body);
+  const cam = camera(m, view);
+  const paint = toLinear(COLORS[color] || (/^#[0-9a-f]{6}$/i.test(color || "") ? color : COLORS.white));
+  const L = m.length;
+  const items = []; // { depth, pts (2D, raw), fill, stroke, width, cls, kind }
+  const raw = (p) => cam.project(p);
+  const visible = (n, c) => dot(n, sub(cam.eye, c)) > 0;
+  const viewDir = (c) => unit(sub(cam.eye, c));
+  const center = (pts) => mul(pts.reduce(add, [0, 0, 0]), 1 / pts.length);
+
+  // Stations along the length, closer together at the ends.
+  const N = 36;
+  const xs = Array.from({ length: N + 1 }, (_, i) => (L * (1 - Math.cos((Math.PI * i) / N))) / 2);
+  const secs = xs.map((x) => m.section(x));
+  const J = secs[0].length;
+  const at = (i, j, side) => [xs[i], side * secs[i][j][0], secs[i][j][1]];
+  const frunkHinge = [m.hood[1], m.f.top(m.hood[1])];
+  const deckHinge = [m.deck.from, m.f.top(m.deck.from)];
+  const inFrunk = (c, j) => j >= SHOULDER && c[0] > m.hood[0] && c[0] < m.hood[1];
+  const inDeck = (c, j) => (j >= SHOULDER && c[0] > m.deck.from) || (c[0] > m.deck.corner && c[2] > m.deck.above);
+
+  // The holes under the lids, one shape each, behind everything that is in front of them.
+  const holes = { "h-f": { depth: -Infinity, parts: [], fill: DARK, cls: "o-f" }, "h-t": { depth: -Infinity, parts: [], fill: DARK, cls: "o-t" } };
+  const addFace = (pts, j) => {
+    const c = center(pts);
+    const glass = j >= SHOULDER && c[0] > m.cowl && c[0] < m.glassEnd;
+    const n = outerNormal(m, pts);
+    const lid = inFrunk(c, j) ? "f" : inDeck(c, j) ? "t" : "";
+    const material = glass ? "glass" : "paint";
+    const base = glass ? GLASS : paint;
+    const push = (p, normal, cls, under = false) => {
+      const cc = center(p);
+      if (!visible(normal, cc) && !under) return;
+      const fill = under
+        ? toHex(paint.map((v) => v * 0.28))
+        : cls && cls.startsWith("h")
+          ? DARK
+          : toHex(shade(base, visible(normal, cc) ? normal : mul(normal, -1), viewDir(cc), material));
+      if (cls.startsWith("h")) {
+        const hole = holes[cls];
+        hole.depth = Math.max(hole.depth, raw(cc)[2]);
+        hole.parts.push(p.map(raw));
+        return;
+      }
+      const q = p.map(raw);
+      items.push({ depth: raw(cc)[2], pts: q, fill, cls });
+    };
+    if (!lid) {
+      push(pts, n, "");
+      return;
+    }
+    // Closed lid, the hole under it and the open lid.
+    push(pts, n, `c-${lid}`);
+    if (visible(n, c)) push(pts, n, `h-${lid}`);
+    const [pivot, deg] = lid === "f" ? [frunkHinge, -52] : [deckHinge, m.deck.angle];
+    const turned = pts.map((p) => hinge(p, pivot, deg));
+    const tn = unit(sub(hinge(add(c, n), pivot, deg), hinge(c, pivot, deg)));
+    const tc = center(turned);
+    if (visible(tn, tc)) push(turned, tn, `o-${lid}`);
+    else push(turned, tn, `o-${lid}`, true);
+  };
+
+  for (const side of [-1, 1]) {
+    for (let i = 0; i < N; i++) {
+      for (let j = 0; j < J - 1; j++) addFace([at(i, j, side), at(i + 1, j, side), at(i + 1, j + 1, side), at(i, j + 1, side)], j);
+    }
+  }
+  for (const i of [0, N]) {
+    for (let j = 0; j < J - 1; j++) addFace([at(i, j, -1), at(i, j + 1, -1), at(i, j + 1, 1), at(i, j, 1)], j);
+  }
+
+  for (const hole of Object.values(holes)) if (hole.parts.length) items.push({ ...hole, decal: true });
+
+  // Mirrors: a small rounded wing at the base of the A pillar.
+  for (const side of [-1, 1]) {
+    const x0 = m.cowl + 120;
+    const z0 = m.f.belt(x0) + 55;
+    const y0 = m.sideY(x0, z0) - 20;
+    const ring = (out, s) =>
+      Array.from({ length: 8 }, (_, k) => {
+        const a = (k / 8) * 2 * Math.PI;
+        return [x0 + 40 * out + Math.cos(a) * 115 * s, side * (y0 + out * 210), z0 + 15 * out + Math.sin(a) * 62 * s];
+      });
+    const rings = [ring(0, 0.55), ring(0.5, 1), ring(1, 0.92), ring(1.04, 0.5)];
+    for (let r = 0; r < rings.length - 1; r++) {
+      for (let k = 0; k < 8; k++) {
+        const pts = [rings[r][k], rings[r][(k + 1) % 8], rings[r + 1][(k + 1) % 8], rings[r + 1][k]];
+        let n = unit(cross(sub(pts[1], pts[0]), sub(pts[3], pts[0])));
+        const c = center(pts);
+        const mid = [x0 + 40 * 0.5, side * (y0 + 105), z0];
+        if (dot(n, sub(c, mid)) < 0) n = mul(n, -1);
+        if (!visible(n, c)) continue;
+        const dark = k >= 2 && k <= 5 ? 0.5 : 1;
+        items.push({ depth: raw(c)[2], pts: pts.map(raw), fill: toHex(shade(paint.map((v) => v * dark), n, viewDir(c), "paint")) });
+      }
+    }
+  }
+
+  // Decals: lights, seams, handles, wheel arches, charge port.
+  const BIAS = 140;
+  const decal = (points, opts) => {
+    for (const side of opts.mirror ? [-1, 1] : [-1]) {
+      const pts = points.map((p) => {
+        const q = surfacePoint(m, p);
+        return side === 1 ? mirrorY(q) : q;
+      });
+      const n = outerNormal(m, pts);
+      const c = center(pts);
+      if (!visible(n, c)) continue;
+      items.push({ depth: raw(c)[2] - BIAS, pts: pts.map(raw), ...opts, decal: true });
+    }
+  };
+  const line = (points, opts) => {
+    for (const side of opts.mirror ? [-1, 1] : [-1]) {
+      const pts = points.map((p) => {
+        const q = surfacePoint(m, p);
+        return side === 1 ? mirrorY(q) : q;
+      });
+      for (let k = 0; k < pts.length - 1; k++) {
+        const a = pts[k];
+        const b = pts[k + 1];
+        // Normal of the surface under the segment, from the mesh nearby.
+        const c = center([a, b]);
+        const q = surfacePoint(m, ["s", c[0], c[2]]);
+        const n = unit(sub(q, insidePoint(m, q)));
+        const nn = side === 1 ? mirrorY(n) : n;
+        if (opts.top ? false : !visible(nn, c)) continue;
+        items.push({ depth: raw(c)[2] - BIAS, pts: [raw(a), raw(b)], line: true, ...opts });
+      }
+    }
+  };
+  const sample = (from, to, steps, fn) => Array.from({ length: steps + 1 }, (_, k) => fn(from + ((to - from) * k) / steps));
+
+  const belt = (x) => m.f.belt(x);
+  const bottom = (x) => m.f.bottom(x);
+  const seam = { stroke: "rgba(0,0,0,.42)", width: 1.5 };
+  const seamLight = { stroke: "rgba(255,255,255,.10)", width: 1 };
+
+  // Wheel arches.
+  const archR = m.wheel + 58;
+  for (const ax of m.axles) {
+    const pts = [];
+    const zFloor = (x) => bottom(x) + 6;
+    for (let k = 0; k <= 24; k++) {
+      const a = Math.PI - (Math.PI * k) / 24;
+      pts.push(["s", ax + archR * Math.cos(a), m.wheel + archR * Math.sin(a)]);
+    }
+    pts.push(["s", ax + archR, zFloor(ax + archR)], ["s", ax - archR, zFloor(ax - archR)]);
+    pts.unshift(["s", ax - archR, zFloor(ax - archR)]);
+    decal(pts, { fill: DARK, arch: true });
+  }
+
+  // Doors and handles.
+  const [d0, d1, d2] = m.doors;
+  const doorBottom = (x) => bottom(x) + 95;
+  line(sample(belt(d0) - 10, doorBottom(d0), 8, (z) => ["s", d0 - (belt(d0) - z) * 0.05, z]), seam);
+  line(sample(belt(d1) - 6, doorBottom(d1), 8, (z) => ["s", d1, z]), seam);
+  line(
+    sample(0, 1, 10, (t) => {
+      const x = d2 - 40 * t - 120 * t * t;
+      const z = belt(d2) - 4 - t * (belt(d2) - (m.wheel + archR + 30));
+      return ["s", x, z];
+    }),
+    seam,
   );
+  line(sample(d0 + 10, d2 - 140, 14, (x) => ["s", x, doorBottom(x)]), seam);
+  line(sample(m.cowl - 160, L - 260, 26, (x) => ["s", x, belt(x) - 28]), seamLight);
+  for (const hx of [d0 + 420, d1 + 360]) {
+    const hz = belt(hx) - 92;
+    decal([["s", hx, hz + 14], ["s", hx + 170, hz + 14], ["s", hx + 170, hz - 10], ["s", hx, hz - 10]], { fill: "rgba(0,0,0,.22)" });
+  }
+
+  // Frunk and trunk seams (they go away when the lid opens).
+  const lidSeam = { ...seam, top: true };
+  line(sample(SHOULDER, J - 1, 8, (j) => ["j", m.hood[0], j]), { ...lidSeam, mirror: true, cls: "c-f" });
+  line(sample(m.hood[0], m.hood[1] - 20, 12, (x) => ["j", x, SHOULDER]), { ...lidSeam, mirror: true, cls: "c-f" });
+  line(sample(SHOULDER, J - 1, 8, (j) => ["j", m.deck.from, j]), { ...lidSeam, mirror: true, cls: "c-t" });
+  line(sample(m.deck.from, m.deck.corner, 12, (x) => ["j", x, SHOULDER]), { ...lidSeam, mirror: true, cls: "c-t" });
+  line(sample(m.f.belt(m.deck.corner), m.deck.above, 5, (z) => ["s", m.deck.corner, z]), { ...lidSeam, mirror: true, cls: "c-t" });
+
+  // Lights.
+  const hz = m.f.belt(60);
+  decal(
+    [["f", -470, hz - 44], ["f", -640, hz - 30], ["s", 110, m.f.belt(110) - 18], ["s", 260, m.f.belt(260) - 4], ["s", 380, m.f.belt(380) - 2], ["s", 360, m.f.belt(360) - 34], ["s", 180, m.f.belt(180) - 62], ["f", -650, hz - 92], ["f", -480, hz - 96]],
+    { fill: "#16191e", stroke: "rgba(255,255,255,.28)", width: 1, mirror: true },
+  );
+  line([["f", -480, hz - 50], ["f", -640, hz - 38], ["s", 110, m.f.belt(110) - 26], ["s", 250, m.f.belt(250) - 12], ["s", 370, m.f.belt(370) - 8]], {
+    stroke: "#f2f8ff",
+    width: 2,
+    mirror: true,
+  });
+  decal([["f", -480, m.f.bottom(0) + 50], ["f", 480, m.f.bottom(0) + 50], ["f", 520, m.f.bottom(0) + 105], ["f", -520, m.f.bottom(0) + 105]], { fill: "#0d0f12" });
+  const tb = (x) => m.f.belt(x);
+  const tt = m.f.top(L) - 24;
+  const wr = m.f.width(L);
+  decal(
+    [["s", L - 420, tb(L - 420) - 28], ["s", L - 220, tb(L - 220) - 22], ["s", L - 60, tb(L - 60) - 26], ["r", -wr * 0.86, tt], ["r", -wr * 0.5, tt - 8], ["r", -wr * 0.5, tt - 70], ["r", -wr * 0.86, tt - 78], ["s", L - 90, tb(L - 90) - 92], ["s", L - 240, tb(L - 240) - 86], ["s", L - 430, tb(L - 430) - 62]],
+    { fill: "#6e0910", stroke: "#e0333b", width: 1.5, mirror: true },
+  );
+  decal([["r", -wr * 0.8, m.f.bottom(L) + 40], ["r", wr * 0.8, m.f.bottom(L) + 40], ["r", wr * 0.85, m.f.bottom(L) + 130], ["r", -wr * 0.85, m.f.bottom(L) + 130]], { fill: "#0d0f12" });
+
+  // Charge port: closed door, open recess with the light, door turned out.
+  const [px, pz] = m.port;
+  const portRect = [["s", px - 75, pz + 45], ["s", px + 75, pz + 45], ["s", px + 75, pz - 45], ["s", px - 75, pz - 45]];
+  decal(portRect, { fill: "none", stroke: "rgba(0,0,0,.45)", width: 1.2, cls: "c-p" });
+  decal(portRect, { fill: "#050607", cls: "o-p" });
+  const portCentre = surfacePoint(m, ["s", px, pz]);
+  const doorPts = portRect.map((p) => {
+    const q = surfacePoint(m, p);
+    const dx = q[0] - (px - 75);
+    const a = (80 * Math.PI) / 180;
+    return [px - 75 + dx * Math.cos(a), q[1] - dx * Math.sin(a), q[2]];
+  });
+  items.push({
+    depth: raw(center(doorPts))[2] - BIAS * 2,
+    pts: doorPts.map(raw),
+    fill: toHex(shade(paint, [0.2, -0.98, 0], viewDir(center(doorPts)), "paint")),
+    cls: "o-p",
+    decal: true,
+  });
+  items.push({ depth: raw(portCentre)[2] - BIAS * 1.5, dot: raw(add(portCentre, [0, -6, 0])), at: portCentre, r: 34, cls: "o-p port", decal: true });
+
+  // Wheels.
+  const wheels = [];
+  for (const side of [-1, 1]) {
+    for (const ax of m.axles) {
+      const yOut = side * (m.track / 2 + m.tread / 2);
+      const yIn = side * (m.track / 2 - m.tread / 2);
+      const circle = (y, r, k = 36, z0 = m.wheel) =>
+        Array.from({ length: k }, (_, i) => {
+          const a = (i / k) * 2 * Math.PI;
+          return [ax + r * Math.cos(a), y, z0 + r * Math.sin(a)];
+        });
+      const out = circle(yOut, m.wheel);
+      const inn = circle(yIn, m.wheel);
+      const parts = [];
+      const tyre = toLinear("#16171a");
+      for (let k = 0; k < out.length; k++) {
+        const q = [out[k], out[(k + 1) % out.length], inn[(k + 1) % out.length], inn[k]];
+        const c = center(q);
+        const n = unit(sub(c, [ax, c[1], m.wheel]));
+        if (!visible(n, c)) continue;
+        parts.push({ depth: raw(c)[2], pts: q.map(raw), fill: toHex(shade(tyre, n, viewDir(c), "matte")) });
+      }
+      parts.sort((a, b) => b.depth - a.depth);
+      const faceN = [0, side, 0];
+      const near = visible(faceN, [ax, yOut, m.wheel]);
+      const face = near ? out : inn;
+      parts.push({ pts: face.map(raw), fill: "#121316" });
+      if (near) {
+        const rimR = m.wheel * 0.68;
+        const y = yOut + side * 4;
+        parts.push({ pts: circle(y, rimR).map(raw), fill: "#2a2d32" });
+        parts.push({ pts: circle(y, rimR * 0.97).map(raw), fill: "none", stroke: "#b9bfc6", width: 1.5 });
+        for (let s = 0; s < 5; s++) {
+          const a = (s / 5) * 2 * Math.PI + 0.3;
+          const pt = (ang, r) => [ax + r * Math.cos(ang), y + side * 2, m.wheel + r * Math.sin(ang)];
+          const spoke = [pt(a - 0.2, rimR * 0.22), pt(a - 0.12, rimR * 0.93), pt(a + 0.12, rimR * 0.93), pt(a + 0.2, rimR * 0.22)];
+          parts.push({ pts: spoke.map(raw), fill: "#8d939a" });
+        }
+        parts.push({ pts: circle(y + side * 3, rimR * 0.24, 16).map(raw), fill: "#3b3f45", stroke: "#a3a9b0", width: 1 });
+      }
+      wheels.push({ near, parts });
+    }
+  }
+
+  // Cable from the port to the ground, towards the camera.
+  const p0 = add(portCentre, [0, -30, 0]);
+  const cable = [];
+  for (let k = 0; k <= 16; k++) {
+    const t = k / 16;
+    const u = 1 - t;
+    const P1 = add(p0, [60, -320, -40]);
+    const P2 = add(p0, [260, -700, -pz + 40]);
+    const P3 = [px + 640, p0[1] - 1300, 0];
+    cable.push(add(add(mul(p0, u * u * u), mul(P1, 3 * u * u * t)), add(mul(P2, 3 * u * t * t), mul(P3, t * t * t))));
+  }
+
+  // Ground shadow.
+  const shadow = [[-60, -m.track / 2 - 260], [L + 60, -m.track / 2 - 260], [L + 60, m.track / 2 + 260], [-60, m.track / 2 + 260]].map(([x, y]) =>
+    raw([x, y, 0]),
+  );
+
+  // Fit everything in a 1600 x 800 picture.
+  const all = [...items.flatMap((it) => it.pts || (it.parts ? it.parts.flat() : [])), ...wheels.flatMap((w) => w.parts.flatMap((p) => p.pts))];
+  const minX = Math.min(...all.map((p) => p[0]));
+  const maxX = Math.max(...all.map((p) => p[0]));
+  const minY = Math.min(...all.map((p) => p[1]));
+  const maxY = Math.max(...all.map((p) => p[1]));
+  const k = Math.min((W * 0.96) / (maxX - minX), (H * 0.9) / (maxY - minY));
+  const ox = W / 2 - ((minX + maxX) / 2) * k;
+  const oy = H * 0.53 - ((minY + maxY) / 2) * k;
+  const X = (p) => Math.round(p[0] * k + ox);
+  const Y = (p) => Math.round(p[1] * k + oy);
+  /** Size on the picture of a length in millimetres at a point of the car. */
+  const size = (mm, p) => +((mm / raw(p)[2]) * k).toFixed(1);
+  const d = (pts, close = true) => {
+    let out = "";
+    let px = 0;
+    let py = 0;
+    pts.forEach((p, i) => {
+      const x = X(p);
+      const y = Y(p);
+      out += i ? `l${x - px} ${y - py}` : `M${x} ${y}`;
+      px = x;
+      py = y;
+    });
+    return out + (close ? "z" : "");
+  };
+  const draw = (it) => {
+    const cls = it.cls ? ` class="${it.cls}"` : "";
+    if (it.dot) return `<circle${cls} cx="${X(it.dot)}" cy="${Y(it.dot)}" r="${Math.max(1.5, size(it.r, it.at))}"/>`;
+    if (it.parts) return `<path${cls} d="${it.parts.map((p) => d(p)).join("")}" fill="${it.fill}"/>`;
+    if (it.line)
+      return `<path${cls} d="${d(it.pts, false)}" fill="none" stroke="${it.stroke}" stroke-width="${it.width}" stroke-linecap="round"/>`;
+    const stroke = it.stroke ? ` stroke="${it.stroke}" stroke-width="${it.width}"` : it.decal ? "" : ` stroke="${it.fill}"`;
+    return `<path${cls} d="${d(it.pts)}" fill="${it.fill}"${stroke}/>`;
+  };
+  // Faces smaller than a pixel only weigh on the page: their neighbours cover them.
+  const area = (pts) =>
+    Math.abs(pts.reduce((sum, p, i) => {
+      const q = pts[(i + 1) % pts.length];
+      return sum + (p[0] * q[1] - q[0] * p[1]) * k * k;
+    }, 0)) / 2;
+  const kept = items.filter((it) => it.decal || it.line || !it.pts || area(it.pts) > 0.8);
+  kept.sort((a, b) => b.depth - a.depth);
+  const wheelSvg = (near) =>
+    wheels
+      .filter((w) => w.near === near)
+      .map((w) => w.parts.map(draw).join(""))
+      .join("");
+  const spot = (p) => {
+    const q = raw(p);
+    return [+((X(q) / W) * 100).toFixed(1), +((Y(q) / H) * 100).toFixed(1)];
+  };
+  const hoodMid = (m.hood[0] * 0.6 + m.hood[1] * 0.4);
+  const deckMid = m.deck.from * 0.35 + m.deck.corner * 0.65;
+  const result = {
+    svg:
+      `<path d="${d(shadow)}" fill="#000" opacity=".55" filter="url(#td3-blur)"/>` +
+      wheelSvg(false) +
+      `<g class="body">${kept.map(draw).join("")}</g>` +
+      wheelSvg(true) +
+      `<path class="cable" d="${d(cable.map(raw), false)}" fill="none" stroke="#1c1d20" stroke-width="${size(36, p0)}" stroke-linecap="round"/>` +
+      `<path class="cable glow" d="${d(cable.map(raw), false)}" fill="none" stroke-width="${size(9, p0)}" stroke-linecap="round"/>`,
+    spots: {
+      frunk: spot([hoodMid, -200, m.f.top(hoodMid)]),
+      trunk: spot([deckMid, -200, m.f.top(deckMid)]),
+      port: spot(portCentre),
+    },
+  };
+  DRAWING_CACHE.set(key, result);
+  return result;
 }
 
-/** SVG of a car in a colour, with its open parts. */
-export function carSvg(body, color, state, L) {
-  const b = BODIES[body] || BODIES.model_y;
-  const paint = COLORS[color] || color || COLORS.white;
-  const s = state || {};
-  const light = ["white", "silver"].includes(color);
-  const seam = light ? "rgba(0,0,0,.3)" : "rgba(255,255,255,.2)";
-  const outline = light ? "rgba(0,0,0,.2)" : "rgba(255,255,255,.22)";
-  const [px, py, pw, ph] = b.port;
-  const panel = (d, pivot, angle) =>
-    `<path d="${d}" fill="#0b0c0e"/>` +
-    `<g transform="rotate(${angle} ${pivot[0]} ${pivot[1]})">` +
-    `<path d="${d}" fill="${paint}"/><path d="${d}" fill="url(#td-shade)" stroke="${outline}" stroke-width=".8"/></g>`;
-  const hood = s.frunk ? panel(b.hood, b.hoodPivot, b.hoodAngle) : "";
-  const lid = s.trunk ? panel(b.lid, b.lidPivot, b.lidAngle) : "";
-  const d = s.doors || {};
-  const doors =
-    (d.door_front_left || (s.anyDoor && !d.door_rear_left)
-      ? `<path class="open" d="${b.doorFront}"/>`
-      : "") + (d.door_rear_left ? `<path class="open" d="${b.doorRear}"/>` : "");
-  const portColor = s.charging ? "#43a047" : "#4fc3f7";
-  const cableEnd = Math.min(px + 40, 400);
-  const port =
-    s.port || s.charging
-      ? `<rect x="${px}" y="${py}" width="${pw}" height="${ph}" rx="2" fill="${portColor}" class="${s.charging ? "pulse" : ""}"/>` +
-        (s.plugged || s.charging
-          ? `<path d="M${px + pw / 2} ${py + ph / 2} C${px + pw + 8} ${py + 6} ${px + 24} ${b.bottom - 6} ${cableEnd} 139" ` +
-            `fill="none" stroke="#202226" stroke-width="3" stroke-linecap="round"/>`
-          : "")
-      : "";
-  const arches = b.wheels
-    .map(([cx, cy]) => {
-      const dx = Math.sqrt(b.arch * b.arch - (b.bottom - cy) ** 2);
-      return `<path d="M${cx - dx} ${b.bottom} A${b.arch} ${b.arch} 0 1 1 ${cx + dx} ${b.bottom} Z" fill="#0b0c0e"/>`;
-    })
-    .join("");
-  const title = L ? `<title>${L.vehicle}</title>` : "";
-  return `
-<svg viewBox="${b.viewBox}" xmlns="http://www.w3.org/2000/svg" role="img">${title}
-  <defs>
-    <linearGradient id="td-shade" x1="0" y1="0" x2="0" y2="1">
-      <stop offset="0" stop-color="#fff" stop-opacity=".4"/>
-      <stop offset=".35" stop-color="#fff" stop-opacity=".06"/>
-      <stop offset=".55" stop-color="#fff" stop-opacity="0"/>
-      <stop offset=".78" stop-color="#000" stop-opacity=".08"/>
-      <stop offset="1" stop-color="#000" stop-opacity=".42"/>
-    </linearGradient>
-    <linearGradient id="td-glass" x1="0" y1="0" x2="1" y2="1">
-      <stop offset="0" stop-color="#4a5563"/>
-      <stop offset=".45" stop-color="#151a20"/>
-      <stop offset="1" stop-color="#2a313a"/>
-    </linearGradient>
-    <linearGradient id="td-rim" x1="0" y1="0" x2="1" y2="1">
-      <stop offset="0" stop-color="#e3e6ea"/>
-      <stop offset=".55" stop-color="#9ba2aa"/>
-      <stop offset="1" stop-color="#5f666e"/>
-    </linearGradient>
-    <radialGradient id="td-shadow" cx=".5" cy=".5" r=".5">
-      <stop offset="0" stop-color="#000" stop-opacity=".5"/>
-      <stop offset="1" stop-color="#000" stop-opacity="0"/>
-    </radialGradient>
-  </defs>
-  <ellipse cx="200" cy="140" rx="196" ry="6" fill="url(#td-shadow)"/>
-  ${arches}
-  <g data-role="body">
-    <path d="${b.body}" fill="${paint}"/>
-    <path d="${b.body}" fill="url(#td-shade)" stroke="${outline}" stroke-width=".8"/>
-    <path d="${b.rocker}" fill="#000" fill-opacity=".22"/>
-    <path d="${b.intake}" fill="#0b0c0e" fill-opacity=".7"/>
-    <path d="${b.beltline}" fill="none" stroke="#fff" stroke-opacity=".28" stroke-width="1.1"/>
-  </g>
-  <path d="${b.glass}" fill="url(#td-glass)" data-role="windows" class="${s.anyWindow ? "open-glass" : ""}"/>
-  <path d="${b.roofGlass}" fill="none" stroke="#0b0c0e" stroke-width="2.4" stroke-linecap="round"/>
-  <path d="${b.glass}" fill="none" stroke="#fff" stroke-opacity=".12" stroke-width=".8"/>
-  ${b.pillars.map((p) => `<path d="${p}" stroke="#0b0c0e" stroke-width="3.2"/>`).join("")}
-  ${b.seams.map((p) => `<path d="${p}" fill="none" stroke="${seam}" stroke-width=".9"/>`).join("")}
-  ${b.handles.map(([x, y]) => `<rect x="${x}" y="${y}" width="17" height="2.6" rx="1.3" fill="${seam}"/>`).join("")}
-  <path d="${b.mirror}" fill="#0b0c0e"/>
-  <g data-role="doors">${doors}</g>
-  <path d="${b.headlight}" fill="#2a2e34"/>
-  <path d="${b.led}" fill="none" stroke="#f4f7fb" stroke-width="1.1" stroke-linecap="round"/>
-  <path d="${b.taillight}" fill="#c62828"/>
-  <g data-role="frunk">${hood}</g>
-  <g data-role="trunk">${lid}</g>
-  <g data-role="charge_port_door">${port}</g>
-  ${b.wheels.map((w) => wheel(w, b.tire)).join("")}
-</svg>`;
+/** SVG of a drawn car, with its open parts: { html, spots } (spots in percent). */
+export function drawnCar(body, color, view, state = {}) {
+  const { svg, spots } = carDrawing(body, color, view);
+  const cls = [
+    "car3d",
+    state.frunk && "fr",
+    state.trunk && "tr",
+    (state.port || state.plugged || state.charging) && "po",
+    (state.plugged || state.charging) && "pl",
+    state.charging && "ch",
+  ]
+    .filter(Boolean)
+    .join(" ");
+  return {
+    html:
+      `<svg class="${cls}" viewBox="0 0 800 400" xmlns="http://www.w3.org/2000/svg" role="img">` +
+      `<defs><filter id="td3-blur" x="-20%" y="-50%" width="140%" height="200%"><feGaussianBlur stdDeviation="11"/></filter></defs>` +
+      svg +
+      `</svg>`,
+    spots,
+  };
 }
 
-/** Top view: all four doors, windows, frunk and trunk, tyre pressures. */
-function topSvg(state, pressures) {
-  const s = state || {};
-  const part = (open) => (open ? ORANGE : "var(--td-part)");
-  const d = s.doors || {};
-  const w = s.windows || {};
-  const [fl, fr, rl, rr] = pressures;
-  const label = (x, y, text, anchor) =>
-    text
-      ? `<text x="${x}" y="${y}" text-anchor="${anchor}" class="tp">${text}</text>`
-      : "";
-  return `
-<svg viewBox="0 0 150 210" xmlns="http://www.w3.org/2000/svg">
-  <rect x="45" y="12" width="60" height="186" rx="24" fill="var(--td-top)"/>
-  <path d="M51 40 C55 22 95 22 99 40 L99 52 L51 52 Z" fill="${part(s.frunk)}"/>
-  <path d="M51 170 L99 170 L99 176 C95 190 55 190 51 176 Z" fill="${part(s.trunk)}"/>
-  <rect x="55" y="62" width="40" height="92" rx="12" fill="var(--td-roof)"/>
-  <rect x="42" y="64" width="5" height="40" rx="2" fill="${part(d.door_front_left)}"/>
-  <rect x="42" y="108" width="5" height="40" rx="2" fill="${part(d.door_rear_left)}"/>
-  <rect x="103" y="64" width="5" height="40" rx="2" fill="${part(d.door_front_right)}"/>
-  <rect x="103" y="108" width="5" height="40" rx="2" fill="${part(d.door_rear_right)}"/>
-  <rect x="50" y="70" width="3" height="28" rx="1.5" fill="${w.window_front_left ? ORANGE : "none"}"/>
-  <rect x="50" y="114" width="3" height="28" rx="1.5" fill="${w.window_rear_left ? ORANGE : "none"}"/>
-  <rect x="97" y="70" width="3" height="28" rx="1.5" fill="${w.window_front_right ? ORANGE : "none"}"/>
-  <rect x="97" y="114" width="3" height="28" rx="1.5" fill="${w.window_rear_right ? ORANGE : "none"}"/>
-  <rect x="35" y="30" width="8" height="22" rx="3" fill="var(--td-tire)"/>
-  <rect x="107" y="30" width="8" height="22" rx="3" fill="var(--td-tire)"/>
-  <rect x="35" y="156" width="8" height="22" rx="3" fill="var(--td-tire)"/>
-  <rect x="107" y="156" width="8" height="22" rx="3" fill="var(--td-tire)"/>
-  ${label(31, 45, fl, "end")}${label(119, 45, fr, "start")}
-  ${label(31, 171, rl, "end")}${label(119, 171, rr, "start")}
-</svg>`;
-}
+/** Which drawing each view of the card shows. */
+const DRAWN_VIEWS = { main: "front", charger: "rear", controls: "side", climate: "front" };
+
+export const DRAWN_CSS = `
+  .car3d { overflow: visible; }
+  .car3d .body > path:not([stroke-width]), .car3d > path:not([stroke-width]) { stroke-width: .9; stroke-linejoin: round; }
+  .car3d .o-f, .car3d .o-t, .car3d .o-p, .car3d .cable { opacity: 0; transition: opacity .7s ease; }
+  .car3d .c-f, .car3d .c-t, .car3d .c-p { transition: opacity .7s ease; }
+  .car3d.fr .o-f, .car3d.tr .o-t, .car3d.po .o-p, .car3d.pl .cable { opacity: 1; }
+  .car3d.fr .c-f, .car3d.tr .c-t, .car3d.po .c-p { opacity: 0; }
+  .car3d .port { fill: #3e6ae1; }
+  .car3d.pl .port { fill: #64d2ff; }
+  .car3d.ch .port { fill: #30d158; animation: td3-pulse 1.6s ease-in-out infinite; }
+  .car3d .glow { stroke: #64d2ff; stroke-opacity: .35; }
+  .car3d.ch .glow { stroke: #30d158; stroke-dasharray: 14 26; animation: td3-flow 1.1s linear infinite; stroke-opacity: .9; }
+  @keyframes td3-pulse { 50% { opacity: .35; } }
+  @keyframes td3-flow { to { stroke-dashoffset: -40; } }
+`;
 
 // --- Photo style ---------------------------------------------------------------
 // Same layout, pictures and texts as the picture-elements card this project
@@ -589,14 +1045,18 @@ export function photoCard(ctx) {
   const icon = (key, name, style, action = "", cls = "", visible = true) =>
     `<ha-icon class="el ${cls}${hide(visible)}" data-k="${key}" icon="${name}" style="${style}"${act(action)}></ha-icon>`;
   const back = (key) =>
-    swap(key, [[btn("Tesla_Back_Button.jpg"), true]], at("8%", "7%", { w: "50px", h: "50px" }), "view:main", " press");
+    swap(key, [[btn("Tesla_Back_Button.jpg"), true]], at("8%", "7%", { w: "3.125em", h: "3.125em" }), "view:main", " press");
 
   const pct = s.battery;
   const fill = pct == null ? "#333" : pct <= 10 ? "Red" : pct <= 25 ? "Yellow" : "Green";
-  const battery = (key, left) =>
-    `<div class="el battery${s.charging ? " charging" : ""}${hide(E.battery_level)}" data-k="${key}" style="${at("5.2%", left, { center: false })}"${act(E.battery_level ? `more:${E.battery_level}` : "")}>` +
-    `<div style="width:${pct ?? 0}%;background-color:${fill}"></div></div>`;
-  const range = (key, top, left) => label(key, fmt("battery_range"), at(top, left, { center: false }), "range");
+  /** Battery bar, range and (main view) status in a row, so they never overlap. */
+  const topLine = (key, left, status = "") =>
+    `<div class="el topline" data-k="${key}" style="${at("2.6%", left, { center: false })}">` +
+    `<div class="battery${s.charging ? " charging" : ""}${hide(E.battery_level)}"${act(E.battery_level ? `more:${E.battery_level}` : "")}>` +
+    `<div style="width:${pct ?? 0}%;background-color:${fill}"></div></div>` +
+    `<span class="range${hide(fmt("battery_range"))}">${esc(fmt("battery_range") || "")}</span>` +
+    (status ? `<span class="bold">${esc(status)}</span>` : "") +
+    `</div>`;
 
   const lock = st("lock");
   const locked = lock && lock.state === "locked";
@@ -629,9 +1089,7 @@ export function photoCard(ctx) {
     overlay("ovl-port", `${base}/${car}/baseChargeportOpened.jpg`, s.port && !s.frunk) +
     overlay("ovl-frunk", `${base}/${car}/baseFrunkOpened.jpg`, s.frunk) +
     overlay("ovl-trunk", `${base}/${car}/baseTrunkOpened.jpg`, s.trunk && !s.frunk && !s.port) +
-    battery("m-bat", "4.9%") +
-    range("m-range", "2%", "15%") +
-    text("m-status", s.status === "asleep" ? T.asleep : T.parked, at("1.7%", "22%", { center: false }), "row bold") +
+    topLine("m-top", "4.9%", s.status === "asleep" ? T.asleep : T.parked) +
     icon("m-refresh", "mdi:refresh", at("15%", "93%", { css: "color:#039be5" }), E.refresh ? `press:${E.refresh}` : "", "press" + (busy("refresh") ? " spinning" : ""), Boolean(E.refresh)) +
     lockSwap("m-lock", at("31%", "93%", { w: "9%" })) +
     (climate
@@ -710,8 +1168,7 @@ export function photoCard(ctx) {
   const charger =
     `<img class="bg" src="${btn("Tesla_Empty_Canvas.jpg")}" alt="" draggable="false">` +
     back("c-back") +
-    battery("c-bat", "70%") +
-    range("c-range", "1%", "83%") +
+    topLine("c-top", "68%") +
     text("c-limit", limit ? `${T.limit}: ${limit.state}%` : "", at("12%", "0%", { center: false }), "row bold", Boolean(limit)) +
     text(
       "c-added",
@@ -801,20 +1258,20 @@ export function photoCard(ctx) {
             [btn("Tesla_Climate_Button_Power_Off.jpg"), !climateOn],
             [btn("Tesla_Climate_Button_Power_On.jpg"), climateOn],
           ],
-          at("40%", "58%", { w: "50px", h: "50px" }),
+          at("40%", "58%", { w: "3.125em", h: "3.125em" }),
           toggle("climate"),
           " press" + busy("climate"),
         )
       : "") +
     label("t-target", target, at("42.5%", "73.7%"), "big") +
     (E.windows
-      ? swap("t-vent", [[btn("Tesla_Vent_Windows_Button.jpg"), true]], at("41%", "90.5%", { w: "60px", h: "60px" }), toggle("windows"), " press" + busy("windows"))
+      ? swap("t-vent", [[btn("Tesla_Vent_Windows_Button.jpg"), true]], at("41%", "90.5%", { w: "3.75em", h: "3.75em" }), toggle("windows"), " press" + busy("windows"))
       : "") +
     (E.defrost || E.windows
       ? swap(
           "t-defrost",
           [[btn("Tesla_Climate_Button_Defrost_Off_324.jpg"), true]],
-          at("77%", "74.5%", { w: "210px", h: "150px" }),
+          at("77%", "74.5%", { w: "13.125em", h: "9.375em" }),
           toggle(E.defrost ? "defrost" : "windows"),
           " press" + busy(E.defrost ? "defrost" : "windows"),
         )
@@ -868,9 +1325,12 @@ export function morph(from, to) {
 }
 
 const PHOTO_CSS = `
-  ha-card.photo { padding: 0; background: #161719; color: #fff; overflow: hidden; }
+  ha-card.photo { padding: 0; background: #161719; color: #fff; overflow: hidden; container-type: inline-size; }
   .pe { position: relative; font-family: gotham, "Gotham", Tahoma, sans-serif; color: #fff; line-height: normal;
-    -webkit-tap-highlight-color: transparent; user-select: none; }
+    -webkit-tap-highlight-color: transparent; user-select: none;
+    /* Everything is sized in em: the layout scales with the card like the pictures do
+       (16px when the card is 640px wide). */
+    font-size: clamp(8px, 2.5cqw, 20px); --mdc-icon-size: 1.5em; }
   .pe .view { position: absolute; top: 0; left: 0; width: 100%; opacity: 0; pointer-events: none;
     transform: translateX(10%) scale(.98); transition: opacity .4s ease, transform .45s cubic-bezier(.2,.8,.2,1); }
   .pe .view.active { position: relative; opacity: 1; pointer-events: auto; transform: none; }
@@ -903,8 +1363,10 @@ const PHOTO_CSS = `
   .pe .err { animation: td-shake .5s; }
   @keyframes td-shake { 20%, 60% { translate: -4px 0; } 40%, 80% { translate: 4px 0; } }
   .pe .txt { white-space: nowrap; }
-  .pe .lbl { padding: 8px; white-space: nowrap; }
-  .pe .row { padding: 10px 16px; }
+  .pe .lbl { padding: .5em; white-space: nowrap; }
+  .pe .row { padding: .625em 1em; }
+  .pe .topline { display: flex; align-items: center; gap: .6em; white-space: nowrap; }
+  .pe .topline .hide { display: none; }
   .pe .bold { font-weight: bold; }
   .pe .grey { color: #8a8a8d; }
   .pe .menu { color: #fff; font-size: 130%; font-weight: 550; font-family: Tahoma, sans-serif; pointer-events: none; }
@@ -915,16 +1377,16 @@ const PHOTO_CSS = `
   .pe .cyan { color: Cyan; font-size: 90%; font-weight: bold; }
   .pe .range { color: #8a8a8d; font-weight: bold; }
   .pe .title { font-size: 130%; font-weight: 550; font-family: Tahoma, sans-serif; }
-  .pe .battery { width: 45px; height: 15px; border-radius: 3px; background: #333; overflow: hidden; }
-  .pe .battery div { height: 100%; border-radius: 3px; transition: width .8s ease; }
-  .pe .pill { background: #fff; color: #000; border-radius: 16px; padding: 4px 14px; font-size: 90%; }
-  .pe .cmd { width: 80px; height: 60px; background: #141613; color: #8a8a8d; display: flex;
-    flex-direction: column; align-items: center; justify-content: center; gap: 4px; font-size: 14px; }
-  .pe .cmd ha-icon { --mdc-icon-size: 25px; color: #8a8a8d; }
-  .pe .slider { display: flex; align-items: center; gap: 12px; }
+  .pe .battery { flex: none; width: 2.8em; height: .94em; border-radius: .2em; cursor: pointer; background: #333; overflow: hidden; }
+  .pe .battery div { height: 100%; border-radius: .2em; transition: width .8s ease; }
+  .pe .pill { background: #fff; color: #000; border-radius: 1em; padding: .25em .875em; font-size: 90%; }
+  .pe .cmd { width: 5em; height: 3.75em; background: #141613; color: #8a8a8d; display: flex;
+    flex-direction: column; align-items: center; justify-content: center; gap: .25em; font-size: .875em; }
+  .pe .cmd ha-icon { --mdc-icon-size: 1.8em; color: #8a8a8d; }
+  .pe .slider { display: flex; align-items: center; gap: .75em; }
   .pe input[type=range] { flex: 1; width: 100%; accent-color: #3e6ae1; }
-  .pe .number { background: rgba(255,255,255,.06); border-radius: 12px; padding: 8px 12px; box-sizing: border-box; }
-  .pe .nhead { display: flex; align-items: center; gap: 10px; margin-bottom: 4px; }
+  .pe .number { background: rgba(255,255,255,.06); border-radius: .75em; padding: .5em .75em; box-sizing: border-box; }
+  .pe .nhead { display: flex; align-items: center; gap: .6em; margin-bottom: .25em; }
   .pe .nhead span { flex: 1; }
 `;
 
@@ -1028,14 +1490,13 @@ const SEAT_LEVELS = { off: 0, low: 1, medium: 2, high: 3 };
 
 /** HTML of the studio card (same four views as the photo card). */
 export function studioCard(ctx) {
-  const { hass, v, s, view, T, U, fmt, carUrl, carFailed, drawing } = ctx;
+  const { hass, v, s, view, T, U, fmt } = ctx;
   const E = v.entities;
   const st = (role) => (E[role] ? hass.states[E[role]] : undefined);
   const busy = (role) =>
     E[role] && ((ctx.pending && ctx.pending.has(E[role])) || (ctx.fired && ctx.fired.has(E[role]))) ? " pending" : "";
   const act = (a) => (a ? ` data-act="${a}"` : "");
   const toggle = (role) => (E[role] ? `toggle:${E[role]}` : "");
-  const spots = SPOTS[v.body] || SPOTS.model_y;
   const mdi = (name) => `<ha-icon icon="${name}"></ha-icon>`;
 
   const lock = st("lock");
@@ -1055,28 +1516,29 @@ export function studioCard(ctx) {
     `<div class="hd" data-k="${key}"><div class="back press" data-act="view:main">${mdi("mdi:chevron-left")}</div>` +
     `<div class="htitle">${esc(title)}</div><div class="back ghost"></div></div>`;
 
-  const hotspot = (key, where, label, on, cls = "") =>
-    `<div class="hs${on ? " on" : ""}${cls}" data-k="${key}" style="${spot(where)}"><i></i><span>${esc(label)}</span></div>`;
+  const hotspot = (P, key, where, label, on, cls = "") =>
+    `<div class="hs${on ? " on" : ""}${cls}" data-k="${key}" style="${P.place(where)}"><i></i><span>${esc(label)}</span></div>`;
 
-  const carPicture = (key, spotsHtml = "", cls = "") =>
-    `<div class="car${cls}" data-k="${key}">` +
-    (carFailed
-      ? `<div class="draw">${drawing}</div>`
-      : `<img class="pic" src="${carUrl}" alt="" draggable="false" style="scale:${CAR_ZOOM}">`) +
-    spotsHtml +
-    `</div>`;
+  /**
+   * The car of a view with its marks: ctx.picture(view) gives { html, spots,
+   * place } or nothing when the view is not on screen (the box keeps its size).
+   */
+  const carPicture = (key, viewName, marks = () => "") => {
+    const P = ctx.picture(viewName);
+    return `<div class="car" data-k="${key}">` + (P ? P.html + marks(P) : "") + `</div>`;
+  };
 
   const portLabel = s.charging
     ? `${U.charging}${fmt("charger_power") ? " · " + fmt("charger_power") : ""}`
     : s.plugged
       ? U.plugged
       : U.portOpen;
-  const portSpot = (key) =>
-    hotspot(key, spots.port, portLabel, s.port || s.plugged || s.charging, " right" + (s.charging ? " green" : s.plugged ? " plug" : ""));
-  const openingSpots = (prefix) =>
-    hotspot(`${prefix}-hs-frunk`, spots.frunk, U.frunkOpen, s.frunk, " left" + busy("frunk")) +
-    hotspot(`${prefix}-hs-trunk`, spots.trunk, U.trunkOpen, s.trunk && !(s.port || s.plugged || s.charging), " right" + busy("trunk")) +
-    portSpot(`${prefix}-hs-port`);
+  const portSpot = (P, key, cls = "") =>
+    hotspot(P, key, P.spots.port, portLabel, s.port || s.plugged || s.charging, " right" + cls + (s.charging ? " green" : s.plugged ? " plug" : ""));
+  const openingSpots = (P, prefix) =>
+    hotspot(P, `${prefix}-hs-frunk`, P.spots.frunk, U.frunkOpen, s.frunk, " left" + busy("frunk")) +
+    hotspot(P, `${prefix}-hs-trunk`, P.spots.trunk, U.trunkOpen, s.trunk && !(s.port || s.plugged || s.charging), " right" + busy("trunk")) +
+    portSpot(P, `${prefix}-hs-port`);
 
   /** Round button of the main row. */
   const round = (key, iconHtml, action, cls = "", label = "") =>
@@ -1112,7 +1574,7 @@ export function studioCard(ctx) {
     (E.refresh
       ? `<div class="refresh press${busy("refresh") ? " spinning" : ""}" data-k="m-refresh"${act(`press:${E.refresh}`)}>${mdi("mdi:refresh")}</div>`
       : "") +
-    carPicture("m-car", openingSpots("m")) +
+    carPicture("m-car", "main", (P) => openingSpots(P, "m")) +
     `<div class="rbs" data-k="m-rbs">` +
     (lock
       ? round("m-lock", mdi(locked ? "mdi:lock" : "mdi:lock-open-variant"), toggle("lock"), (locked ? "" : " active") + busy("lock"))
@@ -1144,7 +1606,7 @@ export function studioCard(ctx) {
   ].filter(Boolean);
   const charger =
     header("c-hd", U.charge) +
-    carPicture("c-car", portSpot("c-port")) +
+    carPicture("c-car", "charger", (P) => portSpot(P, "c-port")) +
     `<div class="big-pct" data-k="c-pct"><b>${pct == null ? "–" : Math.round(pct)}<small>%</small></b>` +
     `<span>${esc(fmt("battery_range") || "")}</span></div>` +
     (E.battery_level ? batteryBar("c-bat", true) : "") +
@@ -1161,9 +1623,9 @@ export function studioCard(ctx) {
       : "");
 
   // Controls view ---------------------------------------------------------
-  const pill = (key, role, where, cls) =>
+  const pill = (P, key, role, cls) =>
     E[role]
-      ? `<div class="lidpill press${cls}${busy(role)}" data-k="${key}" style="${spot(where)}"${act(toggle(role))}>` +
+      ? `<div class="lidpill press${cls}${busy(role)}" data-k="${key}" style="${P.place(P.spots[role])}"${act(toggle(role))}>` +
         `<small>${role === "frunk" ? U.frunk : U.trunk}</small>${st(role) && st(role).state === "open" ? T.close : T.open}</div>`
       : "";
   const tile = (key, iconHtml, labelText, action, cls = "") =>
@@ -1171,7 +1633,7 @@ export function studioCard(ctx) {
   const windowsOpen = Boolean(st("windows") && st("windows").state === "open");
   const controls =
     header("k-hd", T.controls) +
-    carPicture("k-car", pill("k-frunk", "frunk", spots.frunk, " left") + pill("k-trunk", "trunk", spots.trunk, "") + portSpot("k-port")) +
+    carPicture("k-car", "controls", (P) => pill(P, "k-frunk", "frunk", " left") + pill(P, "k-trunk", "trunk", "") + portSpot(P, "k-port", " bare")) +
     `<div class="tiles" data-k="k-tiles">` +
     (lock ? tile("k-lock", mdi(locked ? "mdi:lock" : "mdi:lock-open-variant"), locked ? U.unlock : U.lock, toggle("lock"), (locked ? "" : " active") + busy("lock")) : "") +
     (port ? tile("k-portt", mdi("mdi:ev-plug-tesla"), U.port, toggle("charge_port_door"), (portOpen ? " active" : "") + busy("charge_port_door")) : "") +
@@ -1254,8 +1716,7 @@ const STUDIO_CSS = `
   .st .car { position: relative; aspect-ratio: 2 / 1; margin: 0 -18px; overflow: hidden; }
   .st .car .pic { width: 100%; height: 100%; object-fit: cover; display: block; animation: td-in .9s cubic-bezier(.2,.8,.2,1); }
   @keyframes td-in { from { opacity: 0; translate: 6% 0; } }
-  .st .car .draw { position: absolute; inset: 8% 6%; }
-  .st .car .draw svg { width: 100%; height: 100%; }
+  .st .car .car3d { position: absolute; inset: 0; width: 100%; height: 100%; animation: td-in .9s cubic-bezier(.2,.8,.2,1); }
   .st .hs { position: absolute; width: 0; height: 0; opacity: 0; transition: opacity .5s ease; pointer-events: none; }
   .st .hs.on { opacity: 1; }
   .st .hs i { position: absolute; left: -6px; top: -6px; width: 12px; height: 12px; border-radius: 50%; background: #3e6ae1;
@@ -1264,6 +1725,7 @@ const STUDIO_CSS = `
     background: rgba(18,19,20,.82); padding: 4px 9px; border-radius: 12px; border: 1px solid rgba(255,255,255,.12); }
   .st .hs.left span { left: -14px; translate: 0 0; }
   .st .hs.right span { left: auto; right: -14px; translate: 0 0; }
+  .st .hs.bare span { display: none; }
   .st .hs.green i { background: #30d158; animation-name: td-ping-g; }
   .st .hs.green span { color: #30d158; }
   .st .hs.plug i { background: #64d2ff; }
@@ -1341,52 +1803,8 @@ const STUDIO_CSS = `
 
 const CSS = `
   :host { display: block; }
-  ha-card { overflow: hidden; padding: 12px 16px 16px; display: block;
-    --td-part: var(--secondary-background-color, #e0e0e0);
-    --td-top: var(--divider-color, #ccc);
-    --td-roof: var(--secondary-text-color, #777);
-    --td-tire: var(--primary-text-color, #333); }
-  .head { display: flex; align-items: baseline; justify-content: space-between; gap: 8px; }
-  .name { font-size: 1.25em; font-weight: 600; }
-  .status { color: var(--secondary-text-color); font-size: .95em; white-space: nowrap; }
-  .status.charging { color: var(--success-color, #43a047); }
-  .hero { margin: 4px -8px 0; cursor: pointer; }
-  .hero svg { width: 100%; height: auto; display: block; }
-  .hero [data-role] { cursor: pointer; }
-  .open { fill: ${ORANGE}; fill-opacity: .45; }
-  .open-glass { opacity: .55; }
-  .pulse { animation: td-pulse 1.6s ease-in-out infinite; }
-  @keyframes td-pulse { 50% { opacity: .35; } }
-  .battery { display: flex; align-items: center; gap: 12px; margin-top: 4px; cursor: pointer; }
-  .bar { position: relative; flex: 1; height: 12px; border-radius: 6px;
-    background: var(--secondary-background-color, #e0e0e0); overflow: hidden; }
-  .fill { position: absolute; inset: 0 auto 0 0; border-radius: 6px; }
-  .fill.charging { background-image: linear-gradient(45deg,
-      rgba(255,255,255,.25) 25%, transparent 25%, transparent 50%,
-      rgba(255,255,255,.25) 50%, rgba(255,255,255,.25) 75%, transparent 75%);
-    background-size: 16px 16px; animation: td-move 1s linear infinite; }
-  @keyframes td-move { to { background-position: 16px 0; } }
-  .limit { position: absolute; top: -2px; bottom: -2px; width: 2px;
-    background: var(--primary-text-color); opacity: .6; }
-  .pct { font-size: 1.5em; font-weight: 600; min-width: 3.2em; text-align: right; }
-  .range { color: var(--secondary-text-color); white-space: nowrap; }
-  .grid { display: grid; grid-template-columns: 120px 1fr; gap: 8px 16px; margin-top: 12px; align-items: start; }
-  .top svg { width: 100%; height: auto; }
-  .top .tp { font-size: 10px; fill: var(--secondary-text-color); }
-  .rows { display: flex; flex-direction: column; gap: 6px; }
-  .row { display: flex; align-items: center; gap: 10px; cursor: pointer; min-height: 26px; }
-  .row ha-icon { color: var(--state-icon-color, #44739e); --mdc-icon-size: 20px; }
-  .row .label { flex: 1; color: var(--secondary-text-color); }
-  .row .value { font-weight: 500; text-align: right; }
-  .row.warn ha-icon, .row.warn .value { color: ${ORANGE}; }
-  .chips { display: flex; flex-wrap: wrap; gap: 6px; margin-top: 10px; }
-  .chip { display: inline-flex; align-items: center; gap: 4px; padding: 3px 10px;
-    border-radius: 14px; background: var(--secondary-background-color, #eee);
-    font-size: .9em; cursor: pointer; }
-  .chip.warn { background: rgba(255,152,0,.18); color: ${ORANGE}; }
-  .chip ha-icon { --mdc-icon-size: 16px; }
+  ha-card { overflow: hidden; padding: 12px 16px 16px; display: block; }
   .note { padding: 8px 0; color: var(--secondary-text-color); }
-  @media (max-width: 420px) { .grid { grid-template-columns: 96px 1fr; } }
 `;
 
 const esc = (t) =>
@@ -1460,7 +1878,8 @@ class TeslaDashboardCard extends HTMLElement {
     try {
       const vehicles = await fetchVehicles(this._hass);
       this._count = vehicles.length;
-      this._vehicle = pickVehicle(vehicles, this._config.vehicle) || null;
+      const picked = pickVehicle(vehicles, this._config.vehicle);
+      this._vehicle = picked ? cardVehicle(picked, this._config) : null;
       // style: "photo" (the user's own pictures), "studio" (Tesla's
       // configurator pictures) or "drawing"; "auto" (the default) means photo
       // when the user's folder has this car, studio otherwise. The card config
@@ -1545,102 +1964,7 @@ class TeslaDashboardCard extends HTMLElement {
     if (signature === this._signature) return;
     this._signature = signature;
 
-    const s = vehicleState(this._hass, v.entities);
-    if (this._mode === "photo" || this._mode === "studio") {
-      this._renderPhoto(v);
-      return;
-    }
-    const has = (role) => Boolean(v.entities[role]);
-    const name = this._config.name || v.name;
-    const status = L[s.status] + (s.status === "parked" && s.plugged ? ` · ${L.plugged}` : "");
-
-    const pct = s.battery;
-    const color = pct == null ? "#9e9e9e" : pct <= 10 ? "#e53935" : pct <= 25 ? "#fbc02d" : "#43a047";
-    const battery = has("battery_level")
-      ? `<div class="battery" data-entity="${v.entities.battery_level}">
-          <div class="bar">
-            <div class="fill ${s.charging ? "charging" : ""}" style="width:${pct ?? 0}%;background-color:${color}"></div>
-            ${s.limit != null ? `<div class="limit" style="left:calc(${s.limit}% - 1px)" title="${L.limit}"></div>` : ""}
-          </div>
-          <div class="pct">${pct == null ? "–" : Math.round(pct) + "%"}</div>
-          ${has("battery_range") ? `<div class="range">${esc(this._fmt("battery_range") || "")}</div>` : ""}
-        </div>`
-      : "";
-
-    const row = (role, icon, label, value, warn = false) =>
-      value == null || !has(role)
-        ? ""
-        : `<div class="row ${warn ? "warn" : ""}" data-entity="${v.entities[role]}">
-            <ha-icon icon="${icon}"></ha-icon><span class="label">${esc(label)}</span>
-            <span class="value">${esc(value)}</span></div>`;
-
-    const chargingRows =
-      s.charging || s.plugged
-        ? row("charger_power", "mdi:flash", L.power, this._fmt("charger_power")) +
-          row("charge_energy_added", "mdi:battery-plus", L.added, this._fmt("charge_energy_added")) +
-          row("time_to_full", "mdi:timer-outline", L.toFull, this._fmt("time_to_full")) +
-          row("charge_complete_at", "mdi:timer-outline", L.toFull, this._fmt("charge_complete_at")) +
-          row("charge_current", "mdi:current-ac", L.current, this._fmt("charge_current"))
-        : "";
-
-    const openings = [
-      s.frunk && [L.frunk, "frunk"],
-      s.trunk && [L.trunk, "trunk"],
-      s.anyDoor && [L.doors, has("doors") ? "doors" : "door_front_left"],
-      s.anyWindow && [L.windows, has("windows") ? "windows" : "windows_open"],
-      s.port && !s.charging && [L.port, "charge_port_door"],
-    ].filter(Boolean);
-    const openingRows = openings.length
-      ? openings
-          .map(([label, role]) => row(role, "mdi:alert-circle-outline", label, "", true))
-          .join("")
-      : has("lock")
-        ? `<div class="row"><ha-icon icon="mdi:check-circle-outline"></ha-icon><span class="label">${L.allClosed}</span></div>`
-        : "";
-
-    const rows =
-      chargingRows +
-      row("charge_limit", "mdi:battery-charging-high", L.limit, this._fmt("charge_limit")) +
-      row("inside_temperature", "mdi:car-seat", L.inside, this._fmt("inside_temperature")) +
-      row("outside_temperature", "mdi:thermometer", L.outside, this._fmt("outside_temperature")) +
-      row("odometer", "mdi:counter", L.odometer, this._fmt("odometer")) +
-      openingRows;
-
-    const chips = [
-      s.locked != null &&
-        `<span class="chip ${s.locked ? "" : "warn"}" data-entity="${v.entities.lock}">
-          <ha-icon icon="${s.locked ? "mdi:lock" : "mdi:lock-open-variant"}"></ha-icon>${s.locked ? L.locked : L.unlocked}</span>`,
-      s.climate != null &&
-        `<span class="chip" data-entity="${v.entities.climate}">
-          <ha-icon icon="${s.climate ? "mdi:fan" : "mdi:fan-off"}"></ha-icon>${s.climate ? L.climateOn : L.climateOff}</span>`,
-      s.sentry &&
-        `<span class="chip" data-entity="${v.entities.sentry_mode}"><ha-icon icon="mdi:shield-car"></ha-icon>${L.sentry}</span>`,
-      s.update &&
-        `<span class="chip warn" data-entity="${v.entities.software_update}"><ha-icon icon="mdi:update"></ha-icon>${L.update}</span>`,
-    ]
-      .filter(Boolean)
-      .join("");
-
-    const pressures = [
-      "tire_pressure_front_left",
-      "tire_pressure_front_right",
-      "tire_pressure_rear_left",
-      "tire_pressure_rear_right",
-    ].map((r) => {
-      const t = this._fmt(r);
-      return t ? esc(t) : "";
-    });
-
-    this._paint(
-      `<div class="head"><div class="name">${esc(name)}</div>
-        <div class="status ${s.status}">${esc(status)}</div></div>
-       <div class="hero">${carSvg(v.body, v.color, s, L)}</div>
-       ${battery}
-       ${chips ? `<div class="chips">${chips}</div>` : ""}
-       <div class="grid"><div class="top">${topSvg(s, pressures)}</div>
-         <div class="rows">${rows}</div></div>`,
-      name,
-    );
+    this._renderPhoto(v);
   }
 
   _paint(inner, label) {
@@ -1723,16 +2047,29 @@ class TeslaDashboardCard extends HTMLElement {
     };
     const mode = this._mode;
     let html;
-    if (mode === "studio") {
+    if (mode === "studio" || mode === "drawing") {
       const carUrl = teslaImage(v.body, v.color);
+      const drawn = mode === "drawing" || FAILED_PICTURES.has(carUrl);
+      // Only the view on screen, and the one it is sliding away from, get a car.
+      const shown = new Set([ctx.view, this._leaving]);
+      const picture = (name) => {
+        if (!shown.has(name)) return null;
+        if (!drawn) {
+          return {
+            html: `<img class="pic" src="${carUrl}" alt="" draggable="false" style="scale:${CAR_ZOOM}">`,
+            spots: SPOTS[v.body] || SPOTS.model_y,
+            place: spot,
+          };
+        }
+        const car = drawnCar(v.body, v.color, DRAWN_VIEWS[name], s);
+        return { html: car.html, spots: car.spots, place: ([x, y]) => `left:${x}%;top:${y}%` };
+      };
       html = studioCard({
         ...ctx,
         U: STUDIO_TEXT[lang],
         L: strings(hass),
         name: this._config.name || v.name,
-        carUrl,
-        carFailed: FAILED_PICTURES.has(carUrl),
-        drawing: FAILED_PICTURES.has(carUrl) ? carSvg(v.body, v.color, s, strings(hass)) : "",
+        picture,
       });
     } else {
       html = photoCard({
@@ -1745,8 +2082,8 @@ class TeslaDashboardCard extends HTMLElement {
     const current = this.shadowRoot.querySelector(`ha-card.${mode} > .pe`);
     if (!current) {
       this.shadowRoot.innerHTML =
-        `<style>${CSS}${PHOTO_CSS}${mode === "studio" ? STUDIO_CSS : ""}</style>` +
-        `<ha-card class="${mode}" aria-label="${esc(v.name)}">${html}</ha-card>`;
+        `<style>${CSS}${PHOTO_CSS}${mode === "photo" ? "" : STUDIO_CSS + DRAWN_CSS}</style>` +
+        `<ha-card class="${mode === "photo" ? "photo" : "studio"} ${mode}" aria-label="${esc(v.name)}">${html}</ha-card>`;
       return;
     }
     const tpl = document.createElement("template");
@@ -1762,6 +2099,13 @@ class TeslaDashboardCard extends HTMLElement {
     const domain = entityId.split(".")[0];
     const T = PHOTO_TEXT[(hass.language || "en").startsWith("it") ? "it" : "en"];
     if (kind === "view") {
+      this._leaving = this._view || "main";
+      clearTimeout(this._leavingTimer);
+      this._leavingTimer = setTimeout(() => {
+        this._leaving = undefined;
+        this._signature = undefined;
+        this._render();
+      }, 600);
       this._view = entityId;
       this._signature = undefined;
       this._render();
@@ -1785,6 +2129,9 @@ class TeslaDashboardCard extends HTMLElement {
       const options = stateObj.attributes.options || [];
       const next = options.length ? options[(options.indexOf(stateObj.state) + 1) % options.length] : undefined;
       this._send(entityId, next, "select", "select_next", { cycle: true });
+    } else if (kind === "toggle" && (domain === "button" || domain === "script")) {
+      // A button chosen in the card options: pressing it is the command.
+      this._send(entityId, undefined, domain, domain === "button" ? "press" : "turn_on");
     } else if (kind === "toggle" && stateObj) {
       const shown = this._pending.has(entityId) ? { ...stateObj, state: this._pending.get(entityId).state } : stateObj;
       const target = toggleTarget(shown);
@@ -1843,7 +2190,130 @@ class TeslaDashboardCard extends HTMLElement {
   }
 }
 
-/** Card editor: pick the car. */
+// --- Card options ------------------------------------------------------------
+
+/** The buttons of the card and the entity domains that can play them. */
+export const BUTTON_ROLES = {
+  lock: ["lock"],
+  climate: ["climate"],
+  frunk: ["cover", "switch", "button", "script"],
+  trunk: ["cover", "switch", "button", "script"],
+  charge_port_door: ["cover", "switch", "button", "script"],
+  charge_limit: ["number"],
+  charge_current: ["number"],
+  windows: ["cover", "switch", "button", "script"],
+  defrost: ["switch", "button", "script"],
+  flash_lights: ["button", "script"],
+  honk: ["button", "script"],
+  keyless_driving: ["button", "script"],
+  refresh: ["button", "script"],
+  seat_heater_front_left: ["select"],
+  seat_heater_front_right: ["select"],
+  seat_heater_rear_left: ["select"],
+  seat_heater_rear_center: ["select"],
+  seat_heater_rear_right: ["select"],
+};
+
+const SOURCE_NAMES = {
+  tesla_fleet: "Tesla Fleet",
+  teslemetry: "Teslemetry",
+  tessie: "Tessie",
+  tesla_custom: "Tesla Custom Integration",
+};
+
+const EDITOR_TEXT = {
+  it: {
+    vehicle: "Auto",
+    name: "Nome",
+    style: "Stile",
+    commands: "Comandi da",
+    buttons: "Pulsanti",
+    buttonsHelp: "Ogni pulsante usa l'entità della sorgente scelta; puoi cambiarla qui.",
+    asOptions: "Come nelle opzioni dell'auto",
+    auto: "Automatico (foto se ci sono, altrimenti studio)",
+    photo: "Foto (le tue immagini)",
+    studio: "Studio (immagini del configuratore Tesla)",
+    drawing: "Disegno",
+    sameSource: "Stessa sorgente dei dati",
+    roles: {
+      lock: "Serratura",
+      climate: "Climatizzatore",
+      frunk: "Frunk",
+      trunk: "Bagagliaio",
+      charge_port_door: "Sportello di ricarica",
+      charge_limit: "Limite di ricarica",
+      charge_current: "Corrente di ricarica",
+      windows: "Finestrini",
+      defrost: "Sbrinamento",
+      flash_lights: "Lampeggio",
+      honk: "Clacson",
+      keyless_driving: "Avvio senza chiave",
+      refresh: "Aggiorna dati",
+      seat_heater_front_left: "Sedile anteriore sinistro",
+      seat_heater_front_right: "Sedile anteriore destro",
+      seat_heater_rear_left: "Sedile posteriore sinistro",
+      seat_heater_rear_center: "Sedile posteriore centrale",
+      seat_heater_rear_right: "Sedile posteriore destro",
+    },
+  },
+  en: {
+    vehicle: "Car",
+    name: "Name",
+    style: "Style",
+    commands: "Commands from",
+    buttons: "Buttons",
+    buttonsHelp: "Every button uses the entity of the chosen source; change it here.",
+    asOptions: "As in the car options",
+    auto: "Automatic (photos when there, studio otherwise)",
+    photo: "Photo (your own pictures)",
+    studio: "Studio (Tesla configurator pictures)",
+    drawing: "Drawing",
+    sameSource: "Same source as the data",
+    roles: {
+      lock: "Lock",
+      climate: "Climate",
+      frunk: "Frunk",
+      trunk: "Trunk",
+      charge_port_door: "Charge port",
+      charge_limit: "Charge limit",
+      charge_current: "Charge current",
+      windows: "Windows",
+      defrost: "Defrost",
+      flash_lights: "Flash lights",
+      honk: "Honk",
+      keyless_driving: "Keyless driving",
+      refresh: "Refresh data",
+      seat_heater_front_left: "Front left seat",
+      seat_heater_front_right: "Front right seat",
+      seat_heater_rear_left: "Rear left seat",
+      seat_heater_rear_center: "Rear centre seat",
+      seat_heater_rear_right: "Rear right seat",
+    },
+  },
+};
+
+/** The entity of every button: from the commands source, else the data source. */
+export function buttonEntities(vehicle, commands) {
+  const other = commands && (vehicle.sources || []).find((s) => s.source === commands);
+  const out = {};
+  for (const role of Object.keys(BUTTON_ROLES)) {
+    const id = (other && other.entities[role]) || vehicle.entities[role];
+    if (id) out[role] = id;
+  }
+  return out;
+}
+
+/** The car as a card shows it: buttons from the chosen source and the card overrides. */
+export function cardVehicle(vehicle, config) {
+  const cfg = config || {};
+  const entities = { ...vehicle.entities, ...buttonEntities(vehicle, cfg.commands) };
+  for (const [role, id] of Object.entries(cfg.buttons || {})) {
+    if (BUTTON_ROLES[role] && id) entities[role] = id;
+  }
+  return { ...vehicle, entities };
+}
+
+/** Card editor: car, name, style, source of the commands and entity of every button. */
 class TeslaDashboardCardEditor extends HTMLElement {
   setConfig(config) {
     this._config = config || {};
@@ -1853,6 +2323,7 @@ class TeslaDashboardCardEditor extends HTMLElement {
   set hass(hass) {
     this._hass = hass;
     if (!this._vehicles) {
+      this._vehicles = [];
       fetchVehicles(hass, true).then((v) => {
         this._vehicles = v;
         this._update();
@@ -1861,36 +2332,101 @@ class TeslaDashboardCardEditor extends HTMLElement {
     this._update();
   }
 
+  _vehicle(config) {
+    return pickVehicle(this._vehicles || [], config.vehicle);
+  }
+
   _update() {
     if (!this._hass || !this._config) return;
     if (!this._form) {
       this._form = document.createElement("ha-form");
-      this._form.addEventListener("value-changed", (ev) => {
-        const value = { ...this._config, ...ev.detail.value };
-        for (const k of Object.keys(value)) if (value[k] === "" || value[k] == null) delete value[k];
-        this._config = value;
-        this.dispatchEvent(
-          new CustomEvent("config-changed", { detail: { config: value }, bubbles: true, composed: true }),
-        );
-      });
+      this._form.addEventListener("value-changed", (ev) => this._changed(ev.detail.value));
       this.appendChild(this._form);
     }
-    const L = strings(this._hass);
+    const T = EDITOR_TEXT[(this._hass.language || "en").startsWith("it") ? "it" : "en"];
+    const cfg = this._config;
+    const v = this._vehicle(cfg);
+    const defaults = v ? buttonEntities(v, cfg.commands) : {};
+    const sources = v ? (v.sources || []).filter((s) => s.source !== v.source) : [];
+    const option = (value, label) => ({ value, label });
     this._form.hass = this._hass;
-    this._form.data = this._config;
+    this._form.data = {
+      ...cfg,
+      style: cfg.style || "default",
+      commands: cfg.commands || "default",
+      buttons: { ...defaults, ...(cfg.buttons || {}) },
+    };
     this._form.schema = [
       {
         name: "vehicle",
+        selector: { select: { mode: "dropdown", options: (this._vehicles || []).map((x) => option(x.entry_id, x.name)) } },
+      },
+      { name: "name", selector: { text: {} } },
+      {
+        name: "style",
         selector: {
           select: {
             mode: "dropdown",
-            options: (this._vehicles || []).map((v) => ({ value: v.entry_id, label: v.name })),
+            options: [
+              option("default", T.asOptions),
+              option("auto", T.auto),
+              option("photo", T.photo),
+              option("studio", T.studio),
+              option("drawing", T.drawing),
+            ],
           },
         },
       },
-      { name: "name", selector: { text: {} } },
+      ...(v
+        ? [
+            {
+              name: "commands",
+              selector: {
+                select: {
+                  mode: "dropdown",
+                  options: [
+                    option("default", `${T.sameSource} (${SOURCE_NAMES[v.source] || v.source})`),
+                    ...sources.map((s) => option(s.source, SOURCE_NAMES[s.source] || s.source)),
+                  ],
+                },
+              },
+            },
+            {
+              type: "expandable",
+              name: "buttons",
+              title: T.buttons,
+              schema: Object.entries(BUTTON_ROLES).map(([role, domains]) => ({
+                name: role,
+                selector: { entity: { filter: { domain: domains } } },
+              })),
+            },
+          ]
+        : []),
     ];
-    this._form.computeLabel = (s) => (s.name === "vehicle" ? L.vehicle : s.name === "name" ? "Nome / Name" : s.name);
+    this._form.computeLabel = (s) => T.roles[s.name] || T[s.name] || s.name;
+    this._form.computeHelper = (s) => (s.name === "commands" ? T.buttonsHelp : undefined);
+  }
+
+  _changed(value) {
+    const cfg = { ...value };
+    if (cfg.style === "default") delete cfg.style;
+    if (cfg.commands === "default") delete cfg.commands;
+    const v = this._vehicle(cfg);
+    const sameCar = cfg.vehicle === this._config.vehicle;
+    // Keep only the buttons that differ from the source defaults.
+    const before = v ? buttonEntities(v, this._config.commands) : {};
+    const defaults = v ? buttonEntities(v, cfg.commands) : {};
+    const overrides = {};
+    for (const [role, id] of Object.entries((sameCar && cfg.buttons) || {})) {
+      const chosen = id && id !== before[role] ? id : (this._config.buttons || {})[role];
+      if (chosen && chosen !== defaults[role]) overrides[role] = chosen;
+    }
+    if (Object.keys(overrides).length) cfg.buttons = overrides;
+    else delete cfg.buttons;
+    for (const k of Object.keys(cfg)) if (cfg[k] === "" || cfg[k] == null) delete cfg[k];
+    this._config = cfg;
+    this._update();
+    this.dispatchEvent(new CustomEvent("config-changed", { detail: { config: cfg }, bubbles: true, composed: true }));
   }
 }
 

@@ -18,7 +18,7 @@ from .const import (
     DEFAULT_STYLE,
     DOMAIN,
 )
-from .discovery import async_get_vehicle
+from .discovery import async_find_vehicles, async_get_vehicle
 
 WS_VEHICLES = f"{DOMAIN}/vehicles"
 
@@ -31,8 +31,9 @@ def async_register(hass: HomeAssistant) -> None:
 
 @callback
 def vehicles_payload(hass: HomeAssistant) -> list[dict[str, Any]]:
-    """Describe every configured car: drawing, colour and entities by role."""
+    """Describe every configured car: drawing, colour, entities by role and sources."""
     payload: list[dict[str, Any]] = []
+    everything = async_find_vehicles(hass)
     for entry in hass.config_entries.async_entries(DOMAIN):
         if entry.state is not ConfigEntryState.LOADED:
             continue
@@ -51,6 +52,17 @@ def vehicles_payload(hass: HomeAssistant) -> list[dict[str, Any]]:
                 "device_id": vehicle.device_id if vehicle else None,
                 "model": vehicle.model if vehicle else None,
                 "entities": vehicle.roles if vehicle else {},
+                # The same car in every source integration (matched by VIN):
+                # the card can take its commands from another one.
+                "sources": [
+                    {"source": other.source, "entities": other.roles}
+                    for other in everything
+                    if vehicle
+                    and (
+                        other.device_id == vehicle.device_id
+                        or (vehicle.vin is not None and other.vin == vehicle.vin)
+                    )
+                ],
             }
         )
     return payload

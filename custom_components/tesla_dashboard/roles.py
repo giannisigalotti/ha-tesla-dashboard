@@ -17,6 +17,7 @@ from __future__ import annotations
 
 from collections.abc import Iterable, Mapping
 from dataclasses import dataclass
+import re
 
 # Sources -----------------------------------------------------------------
 
@@ -242,6 +243,28 @@ def resolve_roles(source: str, entities: Iterable[EntityInfo]) -> dict[str, str]
                 roles[role] = index[(domain, key)]
                 break
     return roles
+
+
+_VIN = re.compile(r"[A-Z0-9]{17}", re.IGNORECASE)
+
+
+def vehicle_vin(
+    source: str, identifier: str, entities: Iterable[EntityInfo]
+) -> str | None:
+    """Return the VIN of a car, to recognise it in another source integration.
+
+    The Fleet family uses the VIN as device identifier and as the first part of
+    the unique ids (``<VIN>-<key>``); tesla_custom identifies the device by a
+    numeric id but its unique ids start with the VIN too (``<vin>_<key>``).
+    """
+    if _VIN.fullmatch(identifier):
+        return identifier.upper()
+    separator = "_" if source == SOURCE_TESLA_CUSTOM else "-"
+    for entity in entities:
+        head = entity.unique_id.split(separator, 1)[0]
+        if _VIN.fullmatch(head):
+            return head.upper()
+    return None
 
 
 def is_vehicle(roles: Mapping[str, str]) -> bool:

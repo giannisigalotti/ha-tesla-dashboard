@@ -7,7 +7,13 @@ from dataclasses import dataclass, field
 from homeassistant.core import HomeAssistant
 from homeassistant.helpers import device_registry as dr, entity_registry as er
 
-from .roles import SUPPORTED_SOURCES, EntityInfo, is_vehicle, resolve_roles
+from .roles import (
+    SUPPORTED_SOURCES,
+    EntityInfo,
+    is_vehicle,
+    resolve_roles,
+    vehicle_vin,
+)
 
 
 @dataclass(slots=True)
@@ -20,6 +26,7 @@ class Vehicle:
     name: str
     model: str | None
     roles: dict[str, str] = field(default_factory=dict)
+    vin: str | None = None
 
     @property
     def unique_id(self) -> str:
@@ -55,6 +62,7 @@ def _vehicle_from_device(
         name=device.name_by_user or device.name or str(identifier),
         model=device.model,
         roles=roles,
+        vin=vehicle_vin(source, str(identifier), entities),
     )
 
 
