@@ -74,6 +74,16 @@ ASLEEP = "asleep"
 USER_PRESENT = "user_present"
 PARKING_BRAKE = "parking_brake"
 SOFTWARE_UPDATE = "software_update"
+REFRESH = "refresh"
+FLASH_LIGHTS = "flash_lights"
+HONK = "honk"
+KEYLESS_DRIVING = "keyless_driving"
+DEFROST = "defrost"
+SEAT_HEATER_FRONT_LEFT = "seat_heater_front_left"
+SEAT_HEATER_FRONT_RIGHT = "seat_heater_front_right"
+SEAT_HEATER_REAR_LEFT = "seat_heater_rear_left"
+SEAT_HEATER_REAR_CENTER = "seat_heater_rear_center"
+SEAT_HEATER_REAR_RIGHT = "seat_heater_rear_right"
 
 # Adapters: role -> (entity domain, accepted keys) ------------------------
 
@@ -119,6 +129,16 @@ FLEET_ADAPTER: Adapter = {
     ONLINE: ("binary_sensor", ("state",)),
     USER_PRESENT: ("binary_sensor", ("vehicle_state_is_user_present",)),
     SOFTWARE_UPDATE: ("update", ("vehicle_state_software_update_status",)),
+    REFRESH: ("button", ("wake",)),
+    FLASH_LIGHTS: ("button", ("flash_lights",)),
+    HONK: ("button", ("honk",)),
+    KEYLESS_DRIVING: ("button", ("enable_keyless_driving",)),
+    DEFROST: ("switch", ("climate_state_defrost_mode",)),
+    SEAT_HEATER_FRONT_LEFT: ("select", ("climate_state_seat_heater_left",)),
+    SEAT_HEATER_FRONT_RIGHT: ("select", ("climate_state_seat_heater_right",)),
+    SEAT_HEATER_REAR_LEFT: ("select", ("climate_state_seat_heater_rear_left",)),
+    SEAT_HEATER_REAR_CENTER: ("select", ("climate_state_seat_heater_rear_center",)),
+    SEAT_HEATER_REAR_RIGHT: ("select", ("climate_state_seat_heater_rear_right",)),
 }
 
 TESLA_CUSTOM_ADAPTER: Adapter = {
@@ -156,6 +176,15 @@ TESLA_CUSTOM_ADAPTER: Adapter = {
     USER_PRESENT: ("binary_sensor", ("user_present",)),
     PARKING_BRAKE: ("binary_sensor", ("parking_brake",)),
     SOFTWARE_UPDATE: ("update", ("software_update",)),
+    REFRESH: ("button", ("force_data_update",)),
+    FLASH_LIGHTS: ("button", ("flash_lights",)),
+    HONK: ("button", ("horn",)),
+    KEYLESS_DRIVING: ("button", ("remote_start",)),
+    SEAT_HEATER_FRONT_LEFT: ("select", ("heated_seat_left",)),
+    SEAT_HEATER_FRONT_RIGHT: ("select", ("heated_seat_right",)),
+    SEAT_HEATER_REAR_LEFT: ("select", ("heated_seat_rear_left",)),
+    SEAT_HEATER_REAR_CENTER: ("select", ("heated_seat_rear_center",)),
+    SEAT_HEATER_REAR_RIGHT: ("select", ("heated_seat_rear_right",)),
 }
 
 ADAPTERS: Mapping[str, Adapter] = {

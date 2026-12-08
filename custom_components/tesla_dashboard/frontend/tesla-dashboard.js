@@ -452,6 +452,292 @@ function topSvg(state, pressures) {
 </svg>`;
 }
 
+// --- Photo style ---------------------------------------------------------------
+// Same layout, pictures and texts as the picture-elements card this project
+// started from. The pictures are not shipped with the integration: they are
+// read from the user's own folder (default /local/Tesla/images), laid out as
+//   models/<3|y>/<colour>/baseWide.jpg, baseFrunkOpened.jpg, ...
+//   buttons/Tesla_Door_Lock.png, ...
+// When they are missing the card falls back to the drawings.
+
+const PHOTO_TEXT = {
+  it: {
+    asleep: "Sospeso",
+    parked: "Parcheggiato",
+    controls: "Comandi",
+    climate: "Climatizzatore",
+    active: "Attivo",
+    inside: "Interna",
+    outside: "Esterna",
+    limit: "Limite",
+    added: "kWh aggiunti nell'ultima sessione di ricarica",
+    setLimit: "Imposta il limite di ricarica",
+    amps: "Ampere",
+    open: "Apri",
+    flash: "Lampeggio",
+    honk: "Clacson",
+    keyless: "Avvia auto",
+    windows: "Finestrini",
+    confirm: "Confermi operazione selezionata?",
+    refresh: "Aggiorna dati",
+  },
+  en: {
+    asleep: "Asleep",
+    parked: "Parked",
+    controls: "Controls",
+    climate: "Climate",
+    active: "On",
+    inside: "Inside",
+    outside: "Outside",
+    limit: "Limit",
+    added: "kWh added in the last charging session",
+    setLimit: "Set the charge limit",
+    amps: "Amps",
+    open: "Open",
+    flash: "Flash",
+    honk: "Honk",
+    keyless: "Start car",
+    windows: "Windows",
+    confirm: "Confirm the selected action?",
+    refresh: "Refresh data",
+  },
+};
+
+const DEFAULT_IMAGE_PATH = "/local/Tesla/images";
+
+/** Folder of the car pictures for a drawing and a colour. */
+export function carFolder(body, color) {
+  return `models/${body === "model_3" ? "3" : "y"}/${color || "white"}`;
+}
+
+/** CSS of an absolutely placed element, like picture-elements does it. */
+function at(top, left, opts = {}) {
+  const { center = true, w, h, css = "" } = opts;
+  return (
+    `top:${top};left:${left};` +
+    (center ? "transform:translate(-50%,-50%);" : "") +
+    (w ? `width:${w};` : "") +
+    (h ? `height:${h};` : "") +
+    css
+  );
+}
+
+const SEAT_IMAGES = {
+  off: "Tesla_Heated_Seat_Off.jpg",
+  low: "Tesla_Heated_Seat_Low.jpg",
+  medium: "Tesla_Heated_Seat_Medium.jpg",
+  high: "Tesla_Heated_Seat_High.jpg",
+  auto: "Tesla_Heated_Seat_Automatic.png",
+};
+
+/**
+ * HTML of one view of the photo card.
+ *
+ * ctx: { hass, v (vehicle), s (vehicleState), view, base, car, T, fmt, home }
+ */
+export function photoView(ctx) {
+  const { hass, v, s, view, base, car, T, fmt } = ctx;
+  const E = v.entities;
+  const st = (role) => (E[role] ? hass.states[E[role]] : undefined);
+  const btn = (file) => `${base}/buttons/${file}`;
+  const img = (src, style, act = "", title = "") =>
+    `<img class="el" src="${src}" style="${style}" ${act ? `data-act="${act}"` : ""} ${title ? `title="${esc(title)}"` : ""} alt="" onerror="this.style.display='none'">`;
+  const text = (t, style, cls = "") =>
+    `<div class="el txt ${cls}" style="${style}">${esc(t)}</div>`;
+  const label = (t, style, cls = "") =>
+    t == null ? "" : `<div class="el lbl ${cls}" style="${style}">${esc(t)}</div>`;
+  const icon = (name, style, act = "") =>
+    `<ha-icon class="el" icon="${name}" style="${style}" ${act ? `data-act="${act}"` : ""}></ha-icon>`;
+  const toggle = (role) => (E[role] ? `toggle:${E[role]}` : "");
+  const back = img(btn("Tesla_Back_Button.jpg"), at("8%", "7%", { w: "50px", h: "50px" }), "view:main");
+
+  const pct = s.battery;
+  const fill = pct == null ? "#333" : pct <= 10 ? "Red" : pct <= 25 ? "Yellow" : "Green";
+  const battery = (left) =>
+    E.battery_level
+      ? `<div class="el battery" style="${at("5.2%", left, { center: false })}" data-act="more:${E.battery_level}">` +
+        `<div style="width:${pct ?? 0}%;background-color:${fill}"></div></div>`
+      : "";
+  const range = (top, left) => label(fmt("battery_range"), at(top, left, { center: false }), "range");
+
+  if (view === "charger") {
+    const limit = st("charge_limit");
+    const current = st("charge_current");
+    const slider = (stateObj, role) =>
+      stateObj
+        ? `<input type="range" data-number="${E[role]}" min="${stateObj.attributes.min ?? 0}" ` +
+          `max="${stateObj.attributes.max ?? 100}" step="${stateObj.attributes.step ?? 1}" value="${parseFloat(stateObj.state) || 0}">`
+        : "";
+    return (
+      `<div class="pe"><img class="bg" src="${btn("Tesla_Empty_Canvas.jpg")}" alt="">` +
+      back +
+      battery("70%") +
+      range("1%", "83%") +
+      (limit ? text(`${T.limit}: ${limit.state}%`, at("12%", "0%", { center: false }), "row bold") : "") +
+      (st("charge_energy_added")
+        ? text(`${st("charge_energy_added").state} ${T.added}`, at("19%", "0%", { center: false }), "row grey")
+        : "") +
+      (limit ? text(T.setLimit, at("62%", "0%", { center: false }), "row bold") : "") +
+      (limit
+        ? `<div class="el slider" style="${at("70%", "9%", { center: false, w: "80%" })}">${slider(limit, "charge_limit")}` +
+          `<span>${esc(fmt("charge_limit") || "")}</span></div>`
+        : "") +
+      (current
+        ? `<div class="el number" style="${at("85%", "9%", { center: false, w: "80%" })}">` +
+          `<div class="nhead"><ha-icon icon="mdi:current-ac"></ha-icon><span>${T.amps}</span><b>${esc(fmt("charge_current") || "")}</b></div>` +
+          `${slider(current, "charge_current")}</div>`
+        : "") +
+      `</div>`
+    );
+  }
+
+  if (view === "controls") {
+    const lock = st("lock");
+    const port = st("charge_port_door");
+    const command = (role, label, top, iconName) =>
+      E[role]
+        ? `<div class="el cmd" style="${at(top, "80%")}" data-act="confirm:${E[role]}">` +
+          `<ha-icon icon="${(st(role) && st(role).attributes.icon) || iconName}"></ha-icon><span>${esc(label)}</span></div>`
+        : "";
+    const windowsOpen = st("windows") && st("windows").state === "open";
+    return (
+      `<div class="pe"><img class="bg" src="${base}/${car}/controlsBackground.jpg" alt="">` +
+      text(T.controls, at("7%", "50%"), "title") +
+      back +
+      (E.frunk ? `<div class="el pill" style="${at("22%", "27.5%")}" data-act="${toggle("frunk")}">${T.open}</div>` : "") +
+      (E.trunk ? `<div class="el pill" style="${at("85%", "27.5%")}" data-act="${toggle("trunk")}">${T.open}</div>` : "") +
+      (lock
+        ? img(btn(lock.state === "locked" ? "Tesla_Door_Lock.png" : "Tesla_Door_Unlock.png"), at("60%", "27.5%", { w: "9%" }), toggle("lock"))
+        : "") +
+      (port
+        ? img(btn(port.state === "open" ? "Tesla_Charge_Port_Opened.png" : "Tesla_Charge_Port_Closed.png"), at("85%", "9%", { w: "9%" }), toggle("charge_port_door"))
+        : "") +
+      command("flash_lights", T.flash, "20%", "mdi:flashlight") +
+      command("honk", T.honk, "40%", "mdi:bullhorn") +
+      command("keyless_driving", T.keyless, "60%", "mdi:car-key") +
+      (E.windows
+        ? `<div class="el cmd" style="${at("80%", "80%")}" data-act="${toggle("windows")}">` +
+          `<ha-icon icon="${windowsOpen ? "mdi:window-open" : "mdi:window-closed"}"></ha-icon><span>${T.windows}</span></div>`
+        : "") +
+      `</div>`
+    );
+  }
+
+  if (view === "climate") {
+    const climate = st("climate");
+    const on = climate && climate.state !== "off";
+    const seat = (role, top, left) => {
+      const seatState = st(role);
+      if (!seatState) return "";
+      const key = String(seatState.state).toLowerCase();
+      const file = SEAT_IMAGES[key] || SEAT_IMAGES.off;
+      return img(btn(file), at(top, left, { w: "4%" }), `select:${E[role]}`);
+    };
+    const target =
+      climate && climate.attributes.temperature != null
+        ? `${climate.attributes.temperature} ${hass.config && hass.config.unit_system ? hass.config.unit_system.temperature : "°C"}`
+        : null;
+    return (
+      `<div class="pe"><img class="bg" src="${base}/${car}/climateBackground_Fire8HD.jpg" alt="">` +
+      seat("seat_heater_front_left", "31%", "25.9%") +
+      seat("seat_heater_front_right", "31%", "38%") +
+      seat("seat_heater_rear_left", "50%", "25.9%") +
+      seat("seat_heater_rear_center", "50%", "31.5%") +
+      seat("seat_heater_rear_right", "50%", "37.2%") +
+      label(fmt("inside_temperature") && `${T.inside} ${fmt("inside_temperature")}`, at("20%", "64%"), "grey g92") +
+      label(fmt("outside_temperature") && `${T.outside} ${fmt("outside_temperature")}`, at("20%", "87%"), "grey g92") +
+      (climate
+        ? img(btn(on ? "Tesla_Climate_Button_Power_On.jpg" : "Tesla_Climate_Button_Power_Off.jpg"), at("40%", "58%", { w: "50px", h: "50px" }), toggle("climate"))
+        : "") +
+      label(target, at("42.5%", "73.7%"), "big") +
+      (E.windows ? img(btn("Tesla_Vent_Windows_Button.jpg"), at("41%", "90.5%", { w: "60px", h: "60px" }), toggle("windows")) : "") +
+      (E.defrost || E.windows
+        ? img(btn("Tesla_Climate_Button_Defrost_Off_324.jpg"), at("77%", "74.5%", { w: "210px", h: "150px" }), toggle(E.defrost ? "defrost" : "windows"))
+        : "") +
+      back +
+      `</div>`
+    );
+  }
+
+  // Main view.
+  const lock = st("lock");
+  const climate = st("climate");
+  const climateOn = climate && climate.state !== "off";
+  const charging = st("charging");
+  const chargingActive = charging && !["disconnected", "off", "unavailable", "unknown"].includes(String(charging.state).toLowerCase());
+  const location = st("location");
+  const atHome = location && (location.state === "home" || location.state === ctx.home);
+  return (
+    `<div class="pe"><img class="bg" src="${base}/${car}/baseWide.jpg" alt="">` +
+    battery("4.9%") +
+    range("2%", "15%") +
+    text(s.status === "asleep" ? T.asleep : T.parked, at("1.7%", "22%", { center: false }), "row bold") +
+    (E.refresh ? icon("mdi:refresh", at("15%", "93%", { css: "color:#039be5" }), `press:${E.refresh}`) : "") +
+    (lock
+      ? img(btn(lock.state === "locked" ? "Tesla_Door_Lock.png" : "Tesla_Door_Unlock.png"), at("31%", "93%", { w: "9%" }), toggle("lock"), "lock")
+      : "") +
+    (climate
+      ? img(btn(climateOn ? "Tesla_Climate_Fan_On.jpg" : "Tesla_Climate_Fan_Off.jpg"), at("51%", "92.5%", { w: "9%" }), toggle("climate"))
+      : "") +
+    img(btn(s.port ? "Tesla_Charge_Port_Opened.png" : "Tesla_Charge_Port_Closed.png"), at("69.5%", "92.5%", { w: "9%" }), "view:charger") +
+    (s.port ? img(`${base}/${car}/baseChargeportOpened.jpg`, at("13%", "17%", { center: false, w: "64%" })) : "") +
+    (E.frunk ? img(btn(s.frunk ? "Tesla_Frunk_Opened.jpg" : "Tesla_Frunk_Closed.jpg"), at("87%", "92.5%", { w: "9%" }), toggle("frunk")) : "") +
+    (s.frunk ? img(`${base}/${car}/baseFrunkOpened.jpg`, at("13%", "17%", { center: false, w: "64%" })) : "") +
+    (s.trunk && !s.frunk ? img(`${base}/${car}/baseTrunkOpened.jpg`, at("13%", "17%", { center: false, w: "64%" })) : "") +
+    (s.port
+      ? icon("mdi:ev-plug-tesla", at("12.5%", "11%", { center: false, css: "color:Cyan" }))
+      : icon("mdi:ev-plug-tesla", at("13%", "18%", { center: false, css: "color:#161719" }))) +
+    (s.port ? label(fmt("charger_power"), at("9%", "17%", { center: false }), "cyan") : "") +
+    (s.port ? label(fmt("charging"), at("13%", "17%", { center: false }), "cyan") : "") +
+    img(btn("Tesla_Controls_Button_Stateless.jpg"), at("65%", "0%", { center: false, w: "85%" }), "view:controls") +
+    text(T.controls, at("69.5%", "15%", { center: false }), "menu") +
+    img(btn(climateOn ? "Tesla_Climate_Button_On.jpg" : "Tesla_Climate_Button_Off.jpg"), at("79%", "0%", { center: false, w: "85%" }), "view:climate") +
+    (climateOn ? text(T.active, at("94%", "50%"), "small") : "") +
+    text(T.inside, at("94%", "21%"), "small grey") +
+    text(T.climate, at("84%", "15%", { center: false }), "menu") +
+    label(fmt("inside_temperature"), at("94%", "35%"), "grey g85") +
+    (chargingActive
+      ? icon(atHome ? "mdi:home-lightning-bolt-outline" : "mdi:ev-station", at("3.5%", "70%", { center: false, css: "color:green" }))
+      : "") +
+    (s.port && (s.plugged || s.charging)
+      ? img(btn(s.charging ? "Tesla_Recharge_Cable.png" : "Tesla_Recharge_Cable_Blu.png"), at("36%", "83%", { w: "27.3%" }))
+      : "") +
+    `</div>`
+  );
+}
+
+const PHOTO_CSS = `
+  ha-card.photo { padding: 0; background: #161719; color: #fff; }
+  .pe { position: relative; font-family: gotham, "Gotham", Tahoma, sans-serif; color: #fff; line-height: normal; }
+  .pe img.bg { width: 100%; display: block; }
+  .pe .el { position: absolute; }
+  .pe img.el, .pe [data-act] { cursor: pointer; }
+  .pe .txt { white-space: nowrap; }
+  .pe .lbl { padding: 8px; white-space: nowrap; }
+  .pe .row { padding: 10px 16px; }
+  .pe .bold { font-weight: bold; }
+  .pe .grey { color: #8a8a8d; }
+  .pe .menu { color: #fff; font-size: 130%; font-weight: 550; font-family: Tahoma, sans-serif; }
+  .pe .small { font-size: 90%; font-family: Tahoma, sans-serif; }
+  .pe .g85 { font-size: 85%; font-family: Tahoma, sans-serif; }
+  .pe .g92 { font-size: 92%; }
+  .pe .big { font-size: 200%; }
+  .pe .cyan { color: Cyan; font-size: 90%; font-weight: bold; }
+  .pe .range { color: #8a8a8d; font-weight: bold; }
+  .pe .title { font-size: 130%; font-weight: 550; font-family: Tahoma, sans-serif; }
+  .pe .battery { width: 45px; height: 15px; border-radius: 3px; background: #333; overflow: hidden; }
+  .pe .battery div { height: 100%; border-radius: 3px; }
+  .pe .pill { background: #fff; color: #000; border-radius: 16px; padding: 4px 14px; font-size: 90%; }
+  .pe .cmd { width: 80px; height: 60px; background: #141613; color: #8a8a8d; display: flex;
+    flex-direction: column; align-items: center; justify-content: center; gap: 4px; font-size: 14px; }
+  .pe .cmd ha-icon { --mdc-icon-size: 25px; color: #8a8a8d; }
+  .pe .slider { display: flex; align-items: center; gap: 12px; }
+  .pe input[type=range] { flex: 1; width: 100%; accent-color: #3e6ae1; }
+  .pe .number { background: rgba(255,255,255,.06); border-radius: 12px; padding: 8px 12px; box-sizing: border-box; }
+  .pe .nhead { display: flex; align-items: center; gap: 10px; margin-bottom: 4px; }
+  .pe .nhead span { flex: 1; }
+`;
+
 // --- Card --------------------------------------------------------------------
 
 const CSS = `
@@ -507,6 +793,24 @@ const CSS = `
 const esc = (t) =>
   String(t ?? "").replace(/[&<>"]/g, (c) => ({ "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;" })[c]);
 
+const IMAGE_FILES_CHECKED = new Map();
+
+/** Tell whether the user's picture folder has this car (cached per URL). */
+function imageExists(url) {
+  if (!IMAGE_FILES_CHECKED.has(url)) {
+    IMAGE_FILES_CHECKED.set(
+      url,
+      new Promise((resolve) => {
+        const probe = new Image();
+        probe.onload = () => resolve(true);
+        probe.onerror = () => resolve(false);
+        probe.src = url;
+      }),
+    );
+  }
+  return IMAGE_FILES_CHECKED.get(url);
+}
+
 class TeslaDashboardCard extends HTMLElement {
   static getStubConfig() {
     return {};
@@ -544,6 +848,12 @@ class TeslaDashboardCard extends HTMLElement {
       const vehicles = await fetchVehicles(this._hass);
       this._count = vehicles.length;
       this._vehicle = pickVehicle(vehicles, this._config.vehicle) || null;
+      this._mode = "drawing";
+      if (this._vehicle && this._config.style !== "drawing") {
+        const base = this._imageBase();
+        const car = this._carFolder();
+        if (await imageExists(`${base}/${car}/baseWide.jpg`)) this._mode = "photo";
+      }
     } catch (err) {
       this._error = String(err && err.message ? err.message : err);
       this._vehicle = null;
@@ -552,6 +862,15 @@ class TeslaDashboardCard extends HTMLElement {
     }
     this._signature = undefined;
     this._render();
+  }
+
+  _imageBase() {
+    return String(this._config.image_path || DEFAULT_IMAGE_PATH).replace(/\/$/, "");
+  }
+
+  _carFolder() {
+    const v = this._vehicle;
+    return this._config.car_images || carFolder(v.body, v.color);
   }
 
   _fmt(role) {
@@ -569,6 +888,7 @@ class TeslaDashboardCard extends HTMLElement {
     if (!this.shadowRoot) {
       this.attachShadow({ mode: "open" });
       this.shadowRoot.addEventListener("click", (ev) => this._click(ev));
+      this.shadowRoot.addEventListener("change", (ev) => this._change(ev));
     }
     const L = strings(this._hass);
     const v = this._vehicle;
@@ -586,7 +906,7 @@ class TeslaDashboardCard extends HTMLElement {
     }
     const ids = Object.values(v.entities);
     const signature =
-      this._hass.language + "|" + ids.map((id) => {
+      this._hass.language + "|" + this._mode + "|" + (this._view || "main") + "|" + ids.map((id) => {
         const s = this._hass.states[id];
         return s ? s.state + (s.last_updated || "") : "";
       }).join("|");
@@ -594,6 +914,22 @@ class TeslaDashboardCard extends HTMLElement {
     this._signature = signature;
 
     const s = vehicleState(this._hass, v.entities);
+    if (this._mode === "photo") {
+      const lang = (this._hass.language || "en").startsWith("it") ? "it" : "en";
+      const html = photoView({
+        hass: this._hass,
+        v,
+        s,
+        view: this._view || "main",
+        base: this._imageBase(),
+        car: this._carFolder(),
+        T: PHOTO_TEXT[lang],
+        fmt: (role) => this._fmt(role),
+        home: this._config.home_zone,
+      });
+      this.shadowRoot.innerHTML = `<style>${CSS}${PHOTO_CSS}</style><ha-card class="photo" aria-label="${esc(v.name)}">${html}</ha-card>`;
+      return;
+    }
     const has = (role) => Boolean(v.entities[role]);
     const name = this._config.name || v.name;
     const status = L[s.status] + (s.status === "parked" && s.plugged ? ` · ${L.plugged}` : "");
@@ -691,10 +1027,61 @@ class TeslaDashboardCard extends HTMLElement {
     this.shadowRoot.innerHTML = `<style>${CSS}</style><ha-card aria-label="${esc(label)}">${inner}</ha-card>`;
   }
 
+  _change(ev) {
+    const el = ev.target;
+    const entityId = el && el.getAttribute && el.getAttribute("data-number");
+    if (!entityId) return;
+    this._hass.callService("number", "set_value", { entity_id: entityId, value: Number(el.value) });
+  }
+
+  _act(act) {
+    const [kind, ...rest] = act.split(":");
+    const entityId = rest.join(":");
+    const hass = this._hass;
+    const stateObj = hass.states[entityId];
+    const domain = entityId.split(".")[0];
+    const T = PHOTO_TEXT[(hass.language || "en").startsWith("it") ? "it" : "en"];
+    if (kind === "view") {
+      this._view = entityId;
+      this._signature = undefined;
+      this._render();
+    } else if (kind === "more") {
+      this._moreInfo(entityId);
+    } else if (kind === "press") {
+      hass.callService("button", "press", { entity_id: entityId });
+    } else if (kind === "confirm") {
+      if (window.confirm(T.confirm)) hass.callService("button", "press", { entity_id: entityId });
+    } else if (kind === "select") {
+      hass.callService("select", "select_next", { entity_id: entityId, cycle: true });
+    } else if (kind === "toggle" && stateObj) {
+      const on = !["off", "closed", "locked", "unavailable", "unknown"].includes(stateObj.state);
+      const services = {
+        lock: on ? "lock" : "unlock",
+        climate: on ? "turn_off" : "turn_on",
+        cover: stateObj.state === "open" ? "close_cover" : "open_cover",
+        switch: "toggle",
+        button: "press",
+      };
+      if (services[domain]) hass.callService(domain, services[domain], { entity_id: entityId });
+      else this._moreInfo(entityId);
+    }
+  }
+
+  _moreInfo(entityId) {
+    this.dispatchEvent(
+      new CustomEvent("hass-more-info", { detail: { entityId }, bubbles: true, composed: true }),
+    );
+  }
+
   _click(ev) {
     const v = this._vehicle;
     if (!v) return;
     const path = ev.composedPath();
+    const actor = path.find((el) => el.getAttribute && el.getAttribute("data-act"));
+    if (actor) {
+      this._act(actor.getAttribute("data-act"));
+      return;
+    }
     let entityId;
     for (const el of path) {
       if (!el.getAttribute) continue;
