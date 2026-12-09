@@ -94,7 +94,11 @@ SEAT_HEATER_REAR_RIGHT = "seat_heater_rear_right"
 type Adapter = Mapping[str, tuple[str, tuple[str, ...]]]
 
 FLEET_ADAPTER: Adapter = {
-    BATTERY_LEVEL: ("sensor", ("charge_state_battery_level",)),
+    BATTERY_LEVEL: (
+        "sensor",
+        # Tessie only exposes the usable level.
+        ("charge_state_battery_level", "charge_state_usable_battery_level"),
+    ),
     BATTERY_RANGE: ("sensor", ("charge_state_battery_range",)),
     CHARGING: ("sensor", ("charge_state_charging_state",)),
     CHARGER_POWER: ("sensor", ("charge_state_charger_power",)),
@@ -119,7 +123,7 @@ FLEET_ADAPTER: Adapter = {
     TRUNK: ("cover", ("vehicle_state_rt",)),
     SUNROOF: ("cover", ("vehicle_state_sun_roof_state",)),
     SENTRY_MODE: ("switch", ("vehicle_state_sentry_mode",)),
-    CLIMATE: ("climate", ("driver_temp",)),
+    CLIMATE: ("climate", ("driver_temp", "primary")),
     INSIDE_TEMPERATURE: ("sensor", ("climate_state_inside_temp",)),
     OUTSIDE_TEMPERATURE: ("sensor", ("climate_state_outside_temp",)),
     ODOMETER: ("sensor", ("vehicle_state_odometer",)),
@@ -132,7 +136,7 @@ FLEET_ADAPTER: Adapter = {
     TIRE_PRESSURE_REAR_RIGHT: ("sensor", ("vehicle_state_tpms_pressure_rr",)),
     ONLINE: ("binary_sensor", ("state",)),
     USER_PRESENT: ("binary_sensor", ("vehicle_state_is_user_present",)),
-    SOFTWARE_UPDATE: ("update", ("vehicle_state_software_update_status",)),
+    SOFTWARE_UPDATE: ("update", ("vehicle_state_software_update_status", "update")),
     REFRESH: ("button", ("wake",)),
     FLASH_LIGHTS: ("button", ("flash_lights",)),
     HONK: ("button", ("honk",)),

@@ -26,6 +26,20 @@ def test_fleet_family_by_unique_id() -> None:
         assert resolve_roles(source, entities) == {roles.BATTERY_LEVEL: "sensor.b"}
 
 
+def test_tessie_usable_battery_level() -> None:
+    """Tessie has no plain battery level: the usable level makes it a car."""
+    entities = [
+        EntityInfo("sensor.t", "VIN-charge_state_usable_battery_level"),
+        EntityInfo("climate.t", "VIN-primary", "primary"),
+        EntityInfo("update.t", "VIN-update", "update"),
+    ]
+    found = resolve_roles("tessie", entities)
+    assert found[roles.BATTERY_LEVEL] == "sensor.t"
+    assert found[roles.CLIMATE] == "climate.t"
+    assert found[roles.SOFTWARE_UPDATE] == "update.t"
+    assert roles.is_vehicle(found)
+
+
 def test_domain_must_match() -> None:
     """The same key on another entity domain does not count."""
     entities = [EntityInfo("binary_sensor.c", "VIN-charge_state_charging_state")]

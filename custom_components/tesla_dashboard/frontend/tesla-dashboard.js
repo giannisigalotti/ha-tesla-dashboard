@@ -18,7 +18,7 @@
  * integration options).
  */
 
-const VERSION = "0.3.0";
+const VERSION = "0.3.1";
 
 // --- Texts -------------------------------------------------------------------
 
@@ -1162,8 +1162,8 @@ class TeslaDashboardCard extends HTMLElement {
 
   /**
    * After the car was woken (or its data refreshed), read it now. Tesla Fleet,
-   * Teslemetry and Tessie only read on a timer (every 10 minutes) and waking the car
-   * does not start a read: Home Assistant is asked to. Tesla Custom has a button that
+   * Teslemetry and Tessie read on their own timer (Tesla Fleet every 10 minutes) and
+   * waking the car does not start a read: Home Assistant is asked to. Tesla Custom has a button that
    * reads at once: it is pressed when the card takes its data from there while the
    * command came from another integration. When the wake command gave up (Fleet waits
    * about 30 seconds, the car may need longer) the reads are retried for a couple of minutes.
