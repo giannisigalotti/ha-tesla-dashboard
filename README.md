@@ -102,9 +102,14 @@ Used alone:
 ```yaml
 type: custom:tesla-dashboard-map-card
 vehicle: <entry id>   # optional with a single car
+collapsed: true       # optional: true (default) starts closed, false starts open
 default_zoom: 15      # optional
-title: Location       # optional, empty to hide
+title: Location       # optional
 ```
+
+The map starts **collapsed**, as a title with an arrow that opens and closes it, and loads
+nothing until it is opened. In the dashboard strategy and in sections, `map_collapsed: false`
+(*Map collapsed on load* in the editors) makes it start open.
 
 ## Limits
 

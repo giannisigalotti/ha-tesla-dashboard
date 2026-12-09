@@ -1281,6 +1281,7 @@ const EDITOR_TEXT = {
     title: "Titolo",
     vehicles: "Auto da mostrare (tutte se non scegli nulla)",
     columns: "Larghezza delle section",
+    map_collapsed: "Mappa chiusa all'apertura",
     columnsAuto: "Automatica",
     columnsN: "{n} colonne",
     partsYaml: "Le parti di questa vista sono divise in più section: si cambiano da YAML.",
@@ -1336,6 +1337,7 @@ const EDITOR_TEXT = {
     title: "Title",
     vehicles: "Cars to show (all when none is chosen)",
     columns: "Width of the sections",
+    map_collapsed: "Map collapsed on load",
     columnsAuto: "Automatic",
     columnsN: "{n} columns",
     partsYaml: "The parts of this view are split over several sections: change them in YAML.",
@@ -1564,6 +1566,7 @@ class TeslaDashboardCardEditor extends HTMLElement {
     if (cfg.commands === "default") delete cfg.commands;
     if (cfg.source === "default") delete cfg.source;
     if (cfg.view === "main") delete cfg.view;
+    if (cfg.map_collapsed === true) delete cfg.map_collapsed; // the default
     const v = this._vehicle(cfg);
     const sameCar = cfg.vehicle === this._config.vehicle;
     // Keep only the buttons that differ from the source defaults.
@@ -1594,7 +1597,9 @@ const DEFAULT_PARTS = ["heading", "card", "map"];
  * list of parts makes one section per car, a list of lists makes several
  * (for example [["heading", "card"], ["charge", "climate", "map"]]).
  */
-export function sectionCards(v, parts, L, extra = {}) {
+export function sectionCards(v, parts, L, options = {}) {
+  // `map_collapsed` is for the map card; the rest goes to the Tesla cards.
+  const { map_collapsed: mapCollapsed, ...extra } = options;
   const cards = [];
   for (const part of [].concat(parts)) {
     if (part === "heading") {
@@ -1609,6 +1614,7 @@ export function sectionCards(v, parts, L, extra = {}) {
         title: L.map,
         entity: v.entities.location,
         vehicle: v.entry_id,
+        ...(typeof mapCollapsed === "boolean" ? { collapsed: mapCollapsed } : {}),
       });
     }
   }
@@ -1626,6 +1632,7 @@ export function vehicleSections(vehicles, L, config = {}) {
       if (config.commands) extra.commands = config.commands;
       if (config.source) extra.source = config.source;
       if (config.style && config.style !== "default") extra.style = config.style;
+      if (typeof config.map_collapsed === "boolean") extra.map_collapsed = config.map_collapsed;
       const cards = sectionCards(v, group, L, extra);
       if (!cards.length) continue;
       sections.push({ type: "grid", ...(span >= 1 && span <= 4 ? { column_span: span } : {}), cards });
@@ -1701,6 +1708,7 @@ class TeslaViewEditor extends HTMLElement {
       style: cfg.style || "default",
       parts: nested ? DEFAULT_PARTS : cfg.parts || DEFAULT_PARTS,
       columns: String(cfg.columns || "auto"),
+      map_collapsed: cfg.map_collapsed !== false,
       source: cfg.source || "default",
       commands: cfg.commands || "default",
     };
@@ -1740,6 +1748,7 @@ class TeslaViewEditor extends HTMLElement {
           },
         },
       },
+      { name: "map_collapsed", selector: { boolean: {} } },
       ...(dataSources.length > 1
         ? [
             {
@@ -1783,6 +1792,7 @@ class TeslaViewEditor extends HTMLElement {
     if (cfg.style === "default") delete cfg.style;
     if (cfg.columns === "auto") delete cfg.columns;
     else cfg.columns = Number(cfg.columns);
+    if (cfg.map_collapsed === true) delete cfg.map_collapsed; // the default
     if (cfg.commands === "default") delete cfg.commands;
     if (cfg.source === "default") delete cfg.source;
     if (this._nested) cfg.parts = this._config.parts;
@@ -1842,6 +1852,7 @@ class TeslaSectionStrategy extends HTMLElement {
     if (cfg.source) extra.source = cfg.source;
     if (cfg.style && cfg.style !== "default") extra.style = cfg.style;
     if (cfg.buttons && Object.keys(cfg.buttons).length) extra.buttons = cfg.buttons;
+    if (typeof cfg.map_collapsed === "boolean") extra.map_collapsed = cfg.map_collapsed;
     return { type: "grid", cards: sectionCards(v, parts, L, extra) };
   }
 }
@@ -1849,7 +1860,7 @@ class TeslaSectionStrategy extends HTMLElement {
 /** Editor of that section: the car, what to show and in which order, and where the commands come from. */
 class TeslaSectionEditor extends TeslaDashboardCardEditor {
   _leadData(cfg) {
-    return { parts: cfg.parts || DEFAULT_PARTS, style: cfg.style || "default" };
+    return { parts: cfg.parts || DEFAULT_PARTS, style: cfg.style || "default", map_collapsed: cfg.map_collapsed !== false };
   }
 
   _leadFields(T, option) {
@@ -1870,6 +1881,7 @@ class TeslaSectionEditor extends TeslaDashboardCardEditor {
           },
         },
       },
+      { name: "map_collapsed", selector: { boolean: {} } },
     ];
   }
 }
@@ -1884,6 +1896,8 @@ const MAP_TEXT = {
     last24: "24 ore",
     week: "7 giorni",
     prevDay: "Giorno precedente",
+    expand: "Mostra la mappa",
+    collapse: "Nascondi la mappa",
     nextDay: "Giorno successivo",
     from: "Dal",
     to: "Al",
@@ -1902,6 +1916,8 @@ const MAP_TEXT = {
     last24: "24 hours",
     week: "7 days",
     prevDay: "Previous day",
+    expand: "Show the map",
+    collapse: "Hide the map",
     nextDay: "Next day",
     from: "From",
     to: "To",
@@ -1990,7 +2006,14 @@ export function historyPoints(response, entityId) {
 const MAP_CSS = `
   :host { display: block; }
   ha-card { overflow: hidden; }
-  .head { padding: 12px 16px 0; font-size: 18px; font-weight: 600; color: var(--primary-text-color); }
+  .head { display: flex; align-items: center; justify-content: space-between; width: 100%; box-sizing: border-box;
+    padding: 12px 16px; border: 0; background: transparent; font: inherit; font-size: 18px; font-weight: 600;
+    color: var(--primary-text-color); cursor: pointer; text-align: left; }
+  .head ha-icon { color: var(--secondary-text-color); transition: transform 0.2s; }
+  ha-card.open .head { padding-bottom: 0; }
+  ha-card.open .head ha-icon { transform: rotate(180deg); }
+  .body { display: none; }
+  ha-card.open .body { display: block; }
   .bar { display: flex; flex-wrap: wrap; gap: 8px; align-items: center; padding: 10px 16px; }
   .chip { border: 1px solid var(--divider-color); background: transparent; color: var(--primary-text-color);
     border-radius: 16px; padding: 4px 12px; font: inherit; font-size: 13px; cursor: pointer; }
@@ -2024,6 +2047,8 @@ export class TeslaDashboardMapCard extends HTMLElement {
   setConfig(config) {
     this._config = { default_zoom: 15, ...config };
     this._entity = config.entity;
+    // Collapsed unless the config says `collapsed: false`.
+    this._open = config.collapsed === false;
     this._built = false;
     if (this._hass) this._start();
   }
@@ -2037,16 +2062,16 @@ export class TeslaDashboardMapCard extends HTMLElement {
   }
 
   getCardSize() {
-    return 7;
+    return this._open ? 7 : 1;
   }
 
   getGridOptions() {
-    return { columns: 12, min_columns: 6, rows: 7, min_rows: 5 };
+    return { columns: 12, min_columns: 6, rows: "auto" };
   }
 
   connectedCallback() {
     this._timer = setInterval(() => {
-      if (this._built && !this._range.end) this._load();
+      if (this._built && this._open && !this._range.end) this._load();
     }, 120000);
   }
 
@@ -2077,15 +2102,43 @@ export class TeslaDashboardMapCard extends HTMLElement {
       this._setStatus(this._T.noLocation);
       return;
     }
-    this._load();
+    // A collapsed map loads nothing until it is opened.
+    if (this._open) this._load();
+  }
+
+  _toggle() {
+    this._open = !this._open;
+    this._applyOpen();
+    if (this._open) {
+      this._load();
+    } else {
+      // Drop the map: it is built again, with the right size, when it opens.
+      this._token++;
+      this._map = undefined;
+      this._fallback = undefined;
+      const holder = this.shadowRoot.getElementById("map");
+      if (holder) holder.innerHTML = "";
+    }
+  }
+
+  _applyOpen() {
+    const root = this.shadowRoot;
+    const head = root.getElementById("toggle");
+    head.setAttribute("aria-expanded", String(this._open));
+    head.title = this._open ? this._T.collapse : this._T.expand;
+    root.querySelector("ha-card").classList.toggle("open", this._open);
   }
 
   _build() {
     const T = this._T;
-    const title = this._config.title === undefined ? T.title : this._config.title;
+    const title = this._config.title || T.title;
     this.shadowRoot.innerHTML = `<style>${MAP_CSS}</style>
       <ha-card>
-        ${title ? `<div class="head">${title}</div>` : ""}
+        <button class="head" id="toggle" aria-expanded="false" title="${this._open ? T.collapse : T.expand}">
+          <span>${title}</span>
+          <ha-icon icon="mdi:chevron-down"></ha-icon>
+        </button>
+        <div class="body">
         <div class="bar">
           <button class="chip nav" id="prev" title="${T.prevDay}" aria-label="${T.prevDay}">‹</button>
           ${MAP_PRESETS.map((p) => `<button class="chip" data-preset="${p}">${T[p]}</button>`).join("")}
@@ -2097,8 +2150,11 @@ export class TeslaDashboardMapCard extends HTMLElement {
         </div>
         <div class="map" id="map"></div>
         <div class="status" id="status"></div>
+        </div>
       </ha-card>`;
     const root = this.shadowRoot;
+    root.getElementById("toggle").addEventListener("click", () => this._toggle());
+    this._applyOpen();
     for (const [id, dir] of [["prev", -1], ["next", 1]]) {
       root.getElementById(id).addEventListener("click", () => {
         const step = shiftRange(this._range, dir);
@@ -2216,7 +2272,9 @@ export class TeslaDashboardMapCard extends HTMLElement {
       return;
     }
     if (token !== this._token) return;
-    if (await this._haMap()) {
+    const haMap = await this._haMap();
+    if (token !== this._token) return; // closed or changed while waiting
+    if (haMap) {
       this._showRoute(points, end - start > 144 * 3600000);
       const fmt = (d) => d.toLocaleString(this._hass.language || undefined, { day: "2-digit", month: "2-digit", hour: "2-digit", minute: "2-digit" });
       let text = (points.length ? T.points.replace("{n}", points.length) : T.none) + `  ·  ${fmt(start)} → ${fmt(end)}`;

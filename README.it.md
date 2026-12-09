@@ -144,9 +144,14 @@ più vecchie non si recuperano. Con lo storico spento la card legge il recorder.
 ```yaml
 type: custom:tesla-dashboard-map-card
 vehicle: <id della voce>   # facoltativo con una sola auto
+collapsed: true            # facoltativo: true (predefinito) parte chiusa, false parte aperta
 default_zoom: 15           # facoltativo
-title: Posizione           # facoltativo, vuoto per nasconderlo
+title: Posizione           # facoltativo
 ```
+
+La mappa parte **chiusa**, come un titolo con una freccia che la apre e la chiude, e non
+carica niente finché non la apri. Nella strategy della dashboard e nelle section,
+`map_collapsed: false` (*Mappa chiusa all'apertura* negli editor) la fa partire aperta.
 
 ## Limiti
 
