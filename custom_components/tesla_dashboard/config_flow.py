@@ -14,6 +14,9 @@ from homeassistant.core import callback
 from homeassistant.helpers.selector import (
     DeviceSelector,
     DeviceSelectorConfig,
+    NumberSelector,
+    NumberSelectorConfig,
+    NumberSelectorMode,
     SelectOptionDict,
     SelectSelector,
     SelectSelectorConfig,
@@ -29,10 +32,13 @@ from .const import (
     CONF_IDENTIFIER,
     CONF_SOURCE,
     CONF_STYLE,
+    CONF_TRACK_DAYS,
     CONF_VEHICLE,
     DEFAULT_COLOR,
     DEFAULT_STYLE,
+    DEFAULT_TRACK_DAYS,
     DOMAIN,
+    MAX_TRACK_DAYS,
     SOURCE_NAMES,
     STYLES,
 )
@@ -41,7 +47,11 @@ from .roles import BODIES, guess_body
 
 
 def appearance_schema(
-    body: str, color: str, style: str = DEFAULT_STYLE, esphome_device: str = ""
+    body: str,
+    color: str,
+    style: str = DEFAULT_STYLE,
+    esphome_device: str = "",
+    track_days: int = DEFAULT_TRACK_DAYS,
 ) -> vol.Schema:
     """Form fields for the look of the car."""
     return vol.Schema(
@@ -71,6 +81,16 @@ def appearance_schema(
             vol.Optional(
                 CONF_ESPHOME_DEVICE, description={"suggested_value": esphome_device}
             ): DeviceSelector(DeviceSelectorConfig(integration="esphome")),
+            # How long the position history of the map is kept; 0 turns it off.
+            vol.Required(CONF_TRACK_DAYS, default=track_days): NumberSelector(
+                NumberSelectorConfig(
+                    min=0,
+                    max=MAX_TRACK_DAYS,
+                    step=1,
+                    mode=NumberSelectorMode.BOX,
+                    unit_of_measurement="d",
+                )
+            ),
         }
     )
 
@@ -81,6 +101,7 @@ def appearance_options(user_input: dict[str, Any]) -> dict[str, Any]:
         CONF_BODY: user_input[CONF_BODY],
         CONF_COLOR: user_input[CONF_COLOR],
         CONF_STYLE: user_input.get(CONF_STYLE, DEFAULT_STYLE),
+        CONF_TRACK_DAYS: int(user_input.get(CONF_TRACK_DAYS, DEFAULT_TRACK_DAYS)),
     }
     if user_input.get(CONF_ESPHOME_DEVICE):
         options[CONF_ESPHOME_DEVICE] = user_input[CONF_ESPHOME_DEVICE]
@@ -188,5 +209,6 @@ class TeslaDashboardOptionsFlow(OptionsFlow):
                 if (style := options.get(CONF_STYLE)) in STYLES
                 else DEFAULT_STYLE,
                 options.get(CONF_ESPHOME_DEVICE, ""),
+                options.get(CONF_TRACK_DAYS, DEFAULT_TRACK_DAYS),
             ),
         )

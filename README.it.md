@@ -131,8 +131,15 @@ la sorgente dei comandi e gli override dei pulsanti.
 La parte `map` della dashboard e delle section è una card a sé,
 `custom:tesla-dashboard-map-card`: posizione e percorso dell'auto, con i pulsanti *Oggi*
 (il predefinito), *Ieri*, *24 ore* e *7 giorni*, le frecce per il giorno precedente e successivo e due campi data-ora (*Dal* / *Al*) per
-qualsiasi altro intervallo. Legge la cronologia del tracker di posizione dell'auto, quindi
-il recorder di Home Assistant deve conservarla. Usata da sola:
+qualsiasi altro intervallo. Il recorder di Home Assistant cancella gli stati vecchi (`purge_keep_days`) e non sa
+diradarli, quindi l'integrazione tiene uno **storico delle posizioni suo**, molto più
+piccolo: salva una posizione solo quando l'auto si è spostata di almeno 25 m (o ha cambiato
+luogo, per esempio casa / fuori), così un anno di guida pesa circa 10 MB per auto. Si
+conserva per **365 giorni** di default; si cambia con *Giorni di storico delle posizioni*
+nelle opzioni dell'auto (`0` lo spegne e cancella i punti salvati). Parte
+dall'aggiornamento: le posizioni che il recorder ha ancora vengono importate una volta, quelle
+più vecchie non si recuperano. Con lo storico spento la card legge il recorder. Il file sta in
+`.storage` (`tesla_dashboard_<id della voce>_track.db`). Usata da sola:
 
 ```yaml
 type: custom:tesla-dashboard-map-card

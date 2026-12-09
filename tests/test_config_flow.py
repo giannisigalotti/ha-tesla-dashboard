@@ -43,7 +43,12 @@ async def test_full_flow(hass: HomeAssistant, sources: Sources) -> None:
         for k in result["data_schema"].schema
         if k.default is not vol.UNDEFINED
     }
-    assert defaults == {"body": "model_3", "color": "white", "style": "auto"}
+    assert defaults == {
+        "body": "model_3",
+        "color": "white",
+        "style": "auto",
+        "track_days": 365,
+    }
 
     result = await hass.config_entries.flow.async_configure(
         result["flow_id"], {"body": "model_3", "color": "red"}
@@ -51,7 +56,12 @@ async def test_full_flow(hass: HomeAssistant, sources: Sources) -> None:
     assert result["type"] is FlowResultType.CREATE_ENTRY
     assert result["title"] == "Test Model 3"
     assert result["data"] == {"source": "tesla_fleet", "identifier": FLEET_VIN}
-    assert result["options"] == {"body": "model_3", "color": "red", "style": "auto"}
+    assert result["options"] == {
+        "body": "model_3",
+        "color": "red",
+        "style": "auto",
+        "track_days": 365,
+    }
     assert result["result"].unique_id == f"tesla_fleet:{FLEET_VIN}"
 
     # The configured car is no longer offered.
@@ -110,7 +120,12 @@ async def test_options_flow(hass: HomeAssistant, sources: Sources) -> None:
     )
     assert result["type"] is FlowResultType.CREATE_ENTRY
     await hass.async_block_till_done()
-    assert entry.options == {"body": "model_y", "color": "black", "style": "drawing"}
+    assert entry.options == {
+        "body": "model_y",
+        "color": "black",
+        "style": "drawing",
+        "track_days": 365,
+    }
     assert entry.state is config_entries.ConfigEntryState.LOADED
 
     # The form shows the current choice.
@@ -118,7 +133,13 @@ async def test_options_flow(hass: HomeAssistant, sources: Sources) -> None:
     schema = {str(k): k for k in result["data_schema"].schema}
     assert schema["style"].default() == "drawing"
     result = await hass.config_entries.options.async_configure(
-        result["flow_id"], {"body": "model_y", "color": "black", "style": "studio"}
+        result["flow_id"],
+        {"body": "model_y", "color": "black", "style": "studio", "track_days": 365},
     )
     await hass.async_block_till_done()
-    assert entry.options == {"body": "model_y", "color": "black", "style": "studio"}
+    assert entry.options == {
+        "body": "model_y",
+        "color": "black",
+        "style": "studio",
+        "track_days": 365,
+    }

@@ -1893,6 +1893,7 @@ const MAP_TEXT = {
     error: "Impossibile leggere la cronologia.",
     noLocation: "Questa auto non ha una posizione.",
     onlyNow: "Mappa semplice: mostra solo le ultime ore fino a ora.",
+    since: "storico dal {date}",
   },
   en: {
     title: "Location",
@@ -1910,6 +1911,7 @@ const MAP_TEXT = {
     error: "Could not read the history.",
     noLocation: "This car has no location.",
     onlyNow: "Simple map: it only shows the last hours up to now.",
+    since: "history from {date}",
   },
 };
 
@@ -2057,12 +2059,15 @@ export class TeslaDashboardMapCard extends HTMLElement {
   }
 
   async _start() {
-    if (!this._entity) {
+    if (!this._entity || !this._entryId) {
       try {
         const vehicles = await fetchVehicles(this._hass);
-        const v = pickVehicle(vehicles, this._config.vehicle);
-        this._entity = v && v.entities && v.entities.location;
+        const v =
+          pickVehicle(vehicles, this._config.vehicle) ||
+          vehicles.find((x) => x.entities && x.entities.location === this._entity);
+        this._entity = this._entity || (v && v.entities && v.entities.location);
         this._name = v && v.name;
+        this._entryId = v && v.entry_id;
       } catch (err) {
         this._entity = undefined;
       }
@@ -2185,18 +2190,27 @@ export class TeslaDashboardMapCard extends HTMLElement {
     const start = this._range.start;
     const end = this._range.end || new Date();
     let points = [];
+    let oldest = null;
     try {
-      const response = await this._hass.callWS({
-        type: "history/history_during_period",
-        start_time: start.toISOString(),
-        end_time: end.toISOString(),
-        entity_ids: [this._entity],
-        include_start_time_state: true,
-        significant_changes_only: false,
-        minimal_response: false,
-        no_attributes: false,
-      });
-      points = historyPoints(response, this._entity);
+      // The integration keeps its own, thinned-out history that goes back much further
+      // than the recorder; without it the recorder's history is read.
+      const track = await this._track(start, end);
+      if (track && track.enabled && track.oldest !== null) {
+        oldest = track.oldest;
+        points = track.points.map(([ts, lat, lon]) => ({ point: [lat, lon], timestamp: new Date(ts * 1000) }));
+      } else {
+        const response = await this._hass.callWS({
+          type: "history/history_during_period",
+          start_time: start.toISOString(),
+          end_time: end.toISOString(),
+          entity_ids: [this._entity],
+          include_start_time_state: true,
+          significant_changes_only: false,
+          minimal_response: false,
+          no_attributes: false,
+        });
+        points = historyPoints(response, this._entity);
+      }
     } catch (err) {
       if (token === this._token) this._setStatus(T.error);
       return;
@@ -2205,12 +2219,29 @@ export class TeslaDashboardMapCard extends HTMLElement {
     if (await this._haMap()) {
       this._showRoute(points, end - start > 144 * 3600000);
       const fmt = (d) => d.toLocaleString(this._hass.language || undefined, { day: "2-digit", month: "2-digit", hour: "2-digit", minute: "2-digit" });
-      this._setStatus(
-        (points.length ? T.points.replace("{n}", points.length) : T.none) + `  ·  ${fmt(start)} → ${fmt(end)}`,
-      );
+      let text = (points.length ? T.points.replace("{n}", points.length) : T.none) + `  ·  ${fmt(start)} → ${fmt(end)}`;
+      if (oldest !== null && oldest * 1000 > start.getTime()) {
+        text += `  ·  ${T.since.replace("{date}", new Date(oldest * 1000).toLocaleDateString(this._hass.language || undefined))}`;
+      }
+      this._setStatus(text);
     } else {
       this._showFallback(start);
       this._setStatus(T.onlyNow);
+    }
+  }
+
+  async _track(start, end) {
+    if (!this._entryId) return null;
+    try {
+      return await this._hass.callWS({
+        type: "tesla_dashboard/track",
+        entry_id: this._entryId,
+        start: start.getTime() / 1000,
+        end: end.getTime() / 1000,
+        limit: 5000,
+      });
+    } catch (err) {
+      return null; // an older integration without the history: read the recorder
     }
   }
 

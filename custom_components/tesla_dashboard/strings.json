@@ -15,11 +15,13 @@
           "body": "Drawing",
           "color": "Colour",
           "style": "Style",
-          "esphome_device": "ESPHome device (Bluetooth, optional)"
+          "esphome_device": "ESPHome device (Bluetooth, optional)",
+          "track_days": "Days of position history"
         },
         "data_description": {
           "style": "Automatic: the car from Tesla's configurator, drawn when the picture cannot be loaded.",
-          "esphome_device": "The Tesla BLE device of this car, if you have one: its charge controls and data can be used from the card."
+          "esphome_device": "The Tesla BLE device of this car, if you have one: its charge controls and data can be used from the card.",
+          "track_days": "How many days to keep the points of the map, thinned out (about one point every 25 m), beyond the Home Assistant recorder. 0 turns the history off and deletes the saved points."
         }
       }
     },
@@ -36,11 +38,13 @@
           "body": "Drawing",
           "color": "Colour",
           "style": "Style",
-          "esphome_device": "ESPHome device (Bluetooth, optional)"
+          "esphome_device": "ESPHome device (Bluetooth, optional)",
+          "track_days": "Days of position history"
         },
         "data_description": {
           "style": "Automatic: the car from Tesla's configurator, drawn when the picture cannot be loaded.",
-          "esphome_device": "The Tesla BLE device of this car, if you have one: its charge controls and data can be used from the card."
+          "esphome_device": "The Tesla BLE device of this car, if you have one: its charge controls and data can be used from the card.",
+          "track_days": "How many days to keep the points of the map, thinned out (about one point every 25 m), beyond the Home Assistant recorder. 0 turns the history off and deletes the saved points."
         },
         "description": "How the car looks in the dashboard."
       }

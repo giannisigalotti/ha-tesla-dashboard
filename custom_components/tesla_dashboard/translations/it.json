@@ -15,11 +15,13 @@
           "body": "Disegno",
           "color": "Colore",
           "style": "Stile",
-          "esphome_device": "Dispositivo ESPHome (Bluetooth, facoltativo)"
+          "esphome_device": "Dispositivo ESPHome (Bluetooth, facoltativo)",
+          "track_days": "Giorni di storico delle posizioni"
         },
         "data_description": {
           "style": "Automatico: l'auto del configuratore Tesla, disegnata se l'immagine non si carica.",
-          "esphome_device": "Il dispositivo Tesla BLE di questa auto, se ce l'hai: i suoi controlli e dati di ricarica si possono usare dalla card."
+          "esphome_device": "Il dispositivo Tesla BLE di questa auto, se ce l'hai: i suoi controlli e dati di ricarica si possono usare dalla card.",
+          "track_days": "Per quanti giorni tenere i punti della mappa, diradati (un punto ogni 25 m circa). Oltre il recorder di Home Assistant. 0 spegne lo storico e cancella i punti salvati."
         }
       }
     },
@@ -36,11 +38,13 @@
           "body": "Disegno",
           "color": "Colore",
           "style": "Stile",
-          "esphome_device": "Dispositivo ESPHome (Bluetooth, facoltativo)"
+          "esphome_device": "Dispositivo ESPHome (Bluetooth, facoltativo)",
+          "track_days": "Giorni di storico delle posizioni"
         },
         "data_description": {
           "style": "Automatico: l'auto del configuratore Tesla, disegnata se l'immagine non si carica.",
-          "esphome_device": "Il dispositivo Tesla BLE di questa auto, se ce l'hai: i suoi controlli e dati di ricarica si possono usare dalla card."
+          "esphome_device": "Il dispositivo Tesla BLE di questa auto, se ce l'hai: i suoi controlli e dati di ricarica si possono usare dalla card.",
+          "track_days": "Per quanti giorni tenere i punti della mappa, diradati (un punto ogni 25 m circa). Oltre il recorder di Home Assistant. 0 spegne lo storico e cancella i punti salvati."
         },
         "description": "Come compare l'auto nella dashboard."
       }

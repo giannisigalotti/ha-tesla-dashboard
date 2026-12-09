@@ -8,15 +8,24 @@ from pathlib import Path
 from homeassistant.components.frontend import add_extra_js_url
 from homeassistant.components.http import StaticPathConfig
 from homeassistant.config_entries import ConfigEntry
-from homeassistant.core import HomeAssistant
+from homeassistant.core import HomeAssistant, callback
 from homeassistant.exceptions import ConfigEntryNotReady
 from homeassistant.helpers import config_validation as cv
 from homeassistant.helpers.typing import ConfigType
 from homeassistant.loader import async_get_integration
 
 from . import websocket
-from .const import CONF_IDENTIFIER, CONF_SOURCE, DOMAIN, FRONTEND_FILE, FRONTEND_URL
+from .const import (
+    CONF_IDENTIFIER,
+    CONF_SOURCE,
+    CONF_TRACK_DAYS,
+    DEFAULT_TRACK_DAYS,
+    DOMAIN,
+    FRONTEND_FILE,
+    FRONTEND_URL,
+)
 from .discovery import async_get_vehicle
+from .track import TrackRecorder, TrackStore
 
 CONFIG_SCHEMA = cv.config_entry_only_config_schema(DOMAIN)
 
@@ -42,17 +51,48 @@ def _fingerprint(path: Path) -> str:
 
 async def async_setup_entry(hass: HomeAssistant, entry: ConfigEntry) -> bool:
     """Set up a car: it only needs to exist in its source integration."""
-    if (
-        async_get_vehicle(hass, entry.data[CONF_SOURCE], entry.data[CONF_IDENTIFIER])
-        is None
-    ):
+    vehicle = async_get_vehicle(
+        hass, entry.data[CONF_SOURCE], entry.data[CONF_IDENTIFIER]
+    )
+    if vehicle is None:
         raise ConfigEntryNotReady(
             translation_domain=DOMAIN,
             translation_key="vehicle_not_found",
             translation_placeholders={"source": entry.data[CONF_SOURCE]},
         )
+    await _async_setup_track(hass, entry, vehicle.roles.get("location"))
     entry.async_on_unload(entry.add_update_listener(_async_options_updated))
     return True
+
+
+def track_path(hass: HomeAssistant, entry_id: str) -> Path:
+    """Return the file with the position history of a car."""
+    return Path(hass.config.path(".storage", f"{DOMAIN}_{entry_id}_track.db"))
+
+
+async def _async_setup_track(
+    hass: HomeAssistant, entry: ConfigEntry, location: str | None
+) -> None:
+    """Keep a thinned-out position history of the car, longer than the recorder."""
+    days = int(entry.options.get(CONF_TRACK_DAYS, DEFAULT_TRACK_DAYS))
+    store = TrackStore(track_path(hass, entry.entry_id))
+    if days <= 0 or not location:
+        # Turned off: the points saved so far are deleted.
+        await store.async_delete(hass)
+        return
+    tracks = hass.data.setdefault(DOMAIN, {})
+    tracks[entry.entry_id] = store
+    recorder = TrackRecorder(hass, store, location, days)
+    entry.async_on_unload(recorder.async_stop)
+
+    @callback
+    def _forget() -> None:
+        tracks.pop(entry.entry_id, None)
+
+    entry.async_on_unload(_forget)
+    entry.async_create_background_task(
+        hass, recorder.async_run(), f"tesla_dashboard track {entry.entry_id}"
+    )
 
 
 async def _async_options_updated(hass: HomeAssistant, entry: ConfigEntry) -> None:
@@ -61,5 +101,10 @@ async def _async_options_updated(hass: HomeAssistant, entry: ConfigEntry) -> Non
 
 
 async def async_unload_entry(hass: HomeAssistant, entry: ConfigEntry) -> bool:
-    """Unload a config entry (nothing to tear down)."""
+    """Unload a config entry (the listeners are removed by their own callbacks)."""
     return True
+
+
+async def async_remove_entry(hass: HomeAssistant, entry: ConfigEntry) -> None:
+    """Delete the position history of a car that is removed."""
+    await TrackStore(track_path(hass, entry.entry_id)).async_delete(hass)

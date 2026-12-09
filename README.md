@@ -89,8 +89,15 @@ In a sections view, *Add section → Tesla Dashboard* adds the section of a sing
 The `map` part of the dashboard and sections is a card of its own, `custom:tesla-dashboard-map-card`:
 the position of the car and its route, with chips for *Today* (the default), *Yesterday*,
 *24 hours* and *7 days*, arrows for the previous and next day, and two date-time fields (*From* / *To*) for any other range.
-It reads the history of the car's location tracker, so the Home Assistant recorder must
-keep it. Used alone:
+Home Assistant's recorder deletes old states (`purge_keep_days`) and cannot thin them out,
+so the integration keeps a **position history of its own**, much smaller: a position is
+stored only when the car moved at least 25 m (or changed place, such as home / away), so a
+year of driving takes about 10 MB per car. It is kept for **365 days** by default;
+change it with *Days of position history* in the options of the car (`0` turns it off and
+deletes the saved points). It starts when you update: the positions the recorder still has
+are imported once, older ones cannot be recovered. With the history off, the card reads the
+recorder instead. The file lives in `.storage` (`tesla_dashboard_<entry id>_track.db`).
+Used alone:
 
 ```yaml
 type: custom:tesla-dashboard-map-card

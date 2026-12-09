@@ -14,6 +14,11 @@ CONF_BODY = "body"
 CONF_COLOR = "color"
 CONF_STYLE = "style"
 CONF_ESPHOME_DEVICE = "esphome_device"
+CONF_TRACK_DAYS = "track_days"
+
+# How long the thinned-out position history is kept (0 turns it off).
+DEFAULT_TRACK_DAYS = 365
+MAX_TRACK_DAYS = 3650
 
 COLORS = ("white", "black", "silver", "grey", "blue", "red")
 DEFAULT_COLOR = "white"

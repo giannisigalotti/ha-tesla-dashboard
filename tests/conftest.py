@@ -115,3 +115,9 @@ def sources(hass: HomeAssistant) -> Sources:
             suggested_object_id=f"test_model_y_{key}",
         )
     return Sources(fleet_device=fleet_device, custom_device=custom_device)
+
+
+@pytest.fixture
+def expected_lingering_timers() -> bool:
+    """The daily purge of the position history keeps a timer until the entry unloads."""
+    return True
