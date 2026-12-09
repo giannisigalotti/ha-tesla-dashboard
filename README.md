@@ -84,6 +84,21 @@ map, and has a visual editor. YAML options: `title`, `vehicles`, `style`, `sourc
 `charge`, `controls`, `climate`, `map`); a list of lists makes several sections per car.
 In a sections view, *Add section → Tesla Dashboard* adds the section of a single car.
 
+## Map with a date and time range
+
+The `map` part of the dashboard and sections is a card of its own, `custom:tesla-dashboard-map-card`:
+the position of the car and its route, with chips for *Today* (the default), *Yesterday*,
+*24 hours* and *7 days* and two date-time fields (*From* / *To*) for any other range.
+It reads the history of the car's location tracker, so the Home Assistant recorder must
+keep it. Used alone:
+
+```yaml
+type: custom:tesla-dashboard-map-card
+vehicle: <entry id>   # optional with a single car
+default_zoom: 15      # optional
+title: Location       # optional, empty to hide
+```
+
 ## Limits
 
 Cars are read, not configured: a button only shows when the source integration has the

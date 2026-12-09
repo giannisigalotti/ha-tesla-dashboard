@@ -126,6 +126,21 @@ In una vista a sections, *Aggiungi section → Tesla Dashboard* aggiunge la sect
 una sola auto: scegli l'auto, lo stile, le parti (trascinandole per cambiare l'ordine),
 la sorgente dei comandi e gli override dei pulsanti.
 
+## Mappa con intervallo di data e ora
+
+La parte `map` della dashboard e delle section è una card a sé,
+`custom:tesla-dashboard-map-card`: posizione e percorso dell'auto, con i pulsanti *Oggi*
+(il predefinito), *Ieri*, *24 ore* e *7 giorni* e due campi data-ora (*Dal* / *Al*) per
+qualsiasi altro intervallo. Legge la cronologia del tracker di posizione dell'auto, quindi
+il recorder di Home Assistant deve conservarla. Usata da sola:
+
+```yaml
+type: custom:tesla-dashboard-map-card
+vehicle: <id della voce>   # facoltativo con una sola auto
+default_zoom: 15           # facoltativo
+title: Posizione           # facoltativo, vuoto per nasconderlo
+```
+
 ## Limiti
 
 - Le auto sono lette, non configurate: se un'entità manca nell'integrazione di origine,

@@ -1605,12 +1605,10 @@ export function sectionCards(v, parts, L, extra = {}) {
       cards.push({ type: "custom:tesla-dashboard-card", vehicle: v.entry_id, view: part, ...extra });
     } else if (part === "map" && v.entities.location) {
       cards.push({
-        type: "map",
+        type: "custom:tesla-dashboard-map-card",
         title: L.map,
-        entities: [{ entity: v.entities.location }],
-        hours_to_show: 24,
-        default_zoom: 15,
-        theme_mode: "auto",
+        entity: v.entities.location,
+        vehicle: v.entry_id,
       });
     }
   }
@@ -1876,6 +1874,322 @@ class TeslaSectionEditor extends TeslaDashboardCardEditor {
   }
 }
 
+// --- Map with a date and time range ------------------------------------------
+
+const MAP_TEXT = {
+  it: {
+    title: "Posizione",
+    today: "Oggi",
+    yesterday: "Ieri",
+    last24: "24 ore",
+    week: "7 giorni",
+    from: "Dal",
+    to: "Al",
+    points: "{n} posizioni",
+    none: "Nessuna posizione nel periodo scelto.",
+    loading: "Carico il percorso…",
+    error: "Impossibile leggere la cronologia.",
+    noLocation: "Questa auto non ha una posizione.",
+    onlyNow: "Mappa semplice: mostra solo le ultime ore fino a ora.",
+  },
+  en: {
+    title: "Location",
+    today: "Today",
+    yesterday: "Yesterday",
+    last24: "24 hours",
+    week: "7 days",
+    from: "From",
+    to: "To",
+    points: "{n} positions",
+    none: "No position in the chosen period.",
+    loading: "Loading the route…",
+    error: "Could not read the history.",
+    noLocation: "This car has no location.",
+    onlyNow: "Simple map: it only shows the last hours up to now.",
+  },
+};
+
+const MAP_PRESETS = ["today", "yesterday", "last24", "week"];
+const MAP_COLOR = "#cc0000";
+
+const pad2 = (n) => String(n).padStart(2, "0");
+
+/** A Date as the value of an <input type="datetime-local"> (local time). */
+export function toLocalInput(date) {
+  return `${date.getFullYear()}-${pad2(date.getMonth() + 1)}-${pad2(date.getDate())}T${pad2(date.getHours())}:${pad2(date.getMinutes())}`;
+}
+
+/**
+ * The range of a preset: `end` is null while it runs up to now (and is then
+ * refreshed), a Date for a closed range such as "yesterday".
+ */
+export function mapRange(preset, now = new Date()) {
+  const midnight = (back) => new Date(now.getFullYear(), now.getMonth(), now.getDate() - back);
+  switch (preset) {
+    case "yesterday":
+      return { start: midnight(1), end: midnight(0) };
+    case "last24":
+      return { start: new Date(now.getTime() - 24 * 3600000), end: null };
+    case "week":
+      return { start: new Date(now.getTime() - 7 * 24 * 3600000), end: null };
+    default:
+      return { start: midnight(0), end: null };
+  }
+}
+
+/** Positions from a history answer, without consecutive repeats. */
+export function historyPoints(response, entityId) {
+  const states = (response && response[entityId]) || [];
+  const points = [];
+  let last;
+  for (const s of states) {
+    const a = s.a || s.attributes;
+    const lat = a && a.latitude;
+    const lon = a && a.longitude;
+    if (!lat || !lon) continue;
+    const key = `${lat},${lon}`;
+    if (key === last) continue;
+    last = key;
+    const when = s.lu ?? s.last_updated ?? s.lc ?? s.last_changed;
+    const stamp = typeof when === "number" ? new Date(when * 1000) : new Date(when);
+    points.push({ point: [lat, lon], timestamp: stamp });
+  }
+  return points;
+}
+
+const MAP_CSS = `
+  :host { display: block; }
+  ha-card { overflow: hidden; }
+  .head { padding: 12px 16px 0; font-size: 18px; font-weight: 600; color: var(--primary-text-color); }
+  .bar { display: flex; flex-wrap: wrap; gap: 8px; align-items: center; padding: 10px 16px; }
+  .chip { border: 1px solid var(--divider-color); background: transparent; color: var(--primary-text-color);
+    border-radius: 16px; padding: 4px 12px; font: inherit; font-size: 13px; cursor: pointer; }
+  .chip.on { background: var(--primary-color); border-color: var(--primary-color); color: var(--text-primary-color, #fff); }
+  .range { display: flex; flex-wrap: wrap; gap: 8px 14px; padding: 0 16px 10px; color: var(--secondary-text-color); font-size: 13px; }
+  .range label { display: flex; align-items: center; gap: 6px; }
+  input[type="datetime-local"] { font: inherit; font-size: 13px; color: var(--primary-text-color);
+    background: var(--secondary-background-color); border: 1px solid var(--divider-color); border-radius: 8px; padding: 4px 8px; }
+  .map { position: relative; height: var(--tesla-map-height, 340px); background: var(--secondary-background-color); }
+  .map > * { position: absolute; inset: 0; width: 100%; height: 100%; }
+  .status { padding: 8px 16px 12px; font-size: 13px; color: var(--secondary-text-color); min-height: 1.4em; }
+`;
+
+/**
+ * A location map with a date and time range. Home Assistant's own map card can
+ * only show "the last N hours up to now", so this card reads the history of the
+ * car's tracker for the chosen range and hands the route to Home Assistant's map
+ * element. If that element is not available it falls back to the standard map card.
+ */
+export class TeslaDashboardMapCard extends HTMLElement {
+  constructor() {
+    super();
+    this.attachShadow({ mode: "open" });
+    this._preset = "today";
+    this._range = mapRange("today");
+    this._token = 0;
+  }
+
+  setConfig(config) {
+    this._config = { default_zoom: 15, ...config };
+    this._entity = config.entity;
+    this._built = false;
+    if (this._hass) this._start();
+  }
+
+  set hass(hass) {
+    const first = !this._hass;
+    this._hass = hass;
+    if (this._map) this._map.hass = hass;
+    if (this._fallback) this._fallback.hass = hass;
+    if (first && this._config) this._start();
+  }
+
+  getCardSize() {
+    return 7;
+  }
+
+  getGridOptions() {
+    return { columns: 12, min_columns: 6, rows: 7, min_rows: 5 };
+  }
+
+  connectedCallback() {
+    this._timer = setInterval(() => {
+      if (this._built && !this._range.end) this._load();
+    }, 120000);
+  }
+
+  disconnectedCallback() {
+    clearInterval(this._timer);
+  }
+
+  get _T() {
+    return MAP_TEXT[((this._hass && this._hass.language) || "en").startsWith("it") ? "it" : "en"];
+  }
+
+  async _start() {
+    if (!this._entity) {
+      try {
+        const vehicles = await fetchVehicles(this._hass);
+        const v = pickVehicle(vehicles, this._config.vehicle);
+        this._entity = v && v.entities && v.entities.location;
+        this._name = v && v.name;
+      } catch (err) {
+        this._entity = undefined;
+      }
+    }
+    this._build();
+    if (!this._entity) {
+      this._setStatus(this._T.noLocation);
+      return;
+    }
+    this._load();
+  }
+
+  _build() {
+    const T = this._T;
+    const title = this._config.title === undefined ? T.title : this._config.title;
+    this.shadowRoot.innerHTML = `<style>${MAP_CSS}</style>
+      <ha-card>
+        ${title ? `<div class="head">${title}</div>` : ""}
+        <div class="bar">${MAP_PRESETS.map((p) => `<button class="chip" data-preset="${p}">${T[p]}</button>`).join("")}</div>
+        <div class="range">
+          <label>${T.from} <input type="datetime-local" id="from"></label>
+          <label>${T.to} <input type="datetime-local" id="to"></label>
+        </div>
+        <div class="map" id="map"></div>
+        <div class="status" id="status"></div>
+      </ha-card>`;
+    const root = this.shadowRoot;
+    root.querySelectorAll(".chip").forEach((b) =>
+      b.addEventListener("click", () => {
+        this._preset = b.dataset.preset;
+        this._range = mapRange(this._preset);
+        this._load();
+      }),
+    );
+    root.getElementById("from").addEventListener("change", (e) => this._edit("start", e.target.value));
+    root.getElementById("to").addEventListener("change", (e) => this._edit("end", e.target.value));
+    this._map = undefined;
+    this._fallback = undefined;
+    this._built = true;
+  }
+
+  _edit(which, value) {
+    const date = value ? new Date(value) : null;
+    if (which === "start" && !date) return;
+    this._preset = "custom";
+    this._range = { ...this._range, [which]: date };
+    if (this._range.end && this._range.end <= this._range.start) {
+      // keep the range valid: the other end follows
+      if (which === "start") this._range.end = null;
+      else this._range.start = new Date(this._range.end.getTime() - 3600000);
+    }
+    this._load();
+  }
+
+  _setStatus(text) {
+    const el = this.shadowRoot && this.shadowRoot.getElementById("status");
+    if (el) el.textContent = text || "";
+  }
+
+  _syncControls() {
+    const root = this.shadowRoot;
+    root.querySelectorAll(".chip").forEach((b) => b.classList.toggle("on", b.dataset.preset === this._preset));
+    const end = this._range.end || new Date();
+    const from = root.getElementById("from");
+    const to = root.getElementById("to");
+    from.value = toLocalInput(this._range.start);
+    to.value = toLocalInput(end);
+    from.max = to.max = toLocalInput(new Date());
+  }
+
+  async _haMap() {
+    if (customElements.get("ha-map")) return true;
+    try {
+      const helpers = await window.loadCardHelpers();
+      await helpers.createCardElement({ type: "map", entities: [{ entity: this._entity }] });
+    } catch (err) {
+      /* fall through to the wait below */
+    }
+    await Promise.race([customElements.whenDefined("ha-map"), new Promise((r) => setTimeout(r, 4000))]);
+    return Boolean(customElements.get("ha-map"));
+  }
+
+  async _load() {
+    if (!this._built || !this._entity) return;
+    const token = ++this._token;
+    const T = this._T;
+    this._syncControls();
+    this._setStatus(T.loading);
+    const start = this._range.start;
+    const end = this._range.end || new Date();
+    let points = [];
+    try {
+      const response = await this._hass.callWS({
+        type: "history/history_during_period",
+        start_time: start.toISOString(),
+        end_time: end.toISOString(),
+        entity_ids: [this._entity],
+        include_start_time_state: true,
+        significant_changes_only: false,
+        minimal_response: false,
+        no_attributes: false,
+      });
+      points = historyPoints(response, this._entity);
+    } catch (err) {
+      if (token === this._token) this._setStatus(T.error);
+      return;
+    }
+    if (token !== this._token) return;
+    if (await this._haMap()) {
+      this._showRoute(points, end - start > 144 * 3600000);
+      this._setStatus(points.length ? T.points.replace("{n}", points.length) : T.none);
+    } else {
+      this._showFallback(start);
+      this._setStatus(T.onlyNow);
+    }
+  }
+
+  _showRoute(points, fullDatetime) {
+    const holder = this.shadowRoot.getElementById("map");
+    if (!this._map) {
+      holder.innerHTML = "";
+      this._map = document.createElement("ha-map");
+      this._map.hass = this._hass;
+      this._map.zoom = this._config.default_zoom;
+      this._map.themeMode = this._config.theme_mode || "auto";
+      this._map.zoomPosition = "topleft";
+      holder.appendChild(this._map);
+    }
+    this._map.entities = [{ entity_id: this._entity, color: MAP_COLOR }];
+    this._map.autoFit = true;
+    this._map.paths = points.length
+      ? [{ points, name: this._name || this._entity, fullDatetime, color: MAP_COLOR, gradualOpacity: 0.8 }]
+      : [];
+  }
+
+  async _showFallback(start) {
+    const holder = this.shadowRoot.getElementById("map");
+    const hours = Math.max(1, Math.ceil((Date.now() - start.getTime()) / 3600000));
+    try {
+      const helpers = await window.loadCardHelpers();
+      const card = await helpers.createCardElement({
+        type: "map",
+        entities: [{ entity: this._entity }],
+        hours_to_show: hours,
+        default_zoom: this._config.default_zoom,
+        theme_mode: this._config.theme_mode || "auto",
+      });
+      card.hass = this._hass;
+      this._fallback = card;
+      holder.innerHTML = "";
+      holder.appendChild(card);
+    } catch (err) {
+      this._setStatus(this._T.error);
+    }
+  }
+}
+
 // --- Registration ------------------------------------------------------------
 
 if (typeof window !== "undefined" && typeof customElements !== "undefined") {
@@ -1884,6 +2198,7 @@ if (typeof window !== "undefined" && typeof customElements !== "undefined") {
   };
   define("tesla-dashboard-card", TeslaDashboardCard);
   define("tesla-dashboard-card-editor", TeslaDashboardCardEditor);
+  define("tesla-dashboard-map-card", TeslaDashboardMapCard);
   define("ll-strategy-dashboard-tesla-dashboard", TeslaDashboardStrategy);
   define("ll-strategy-view-tesla-dashboard", TeslaViewStrategy);
   define("ll-strategy-section-tesla-dashboard", TeslaSectionStrategy);
@@ -1902,6 +2217,15 @@ if (typeof window !== "undefined" && typeof customElements !== "undefined") {
         ? "La tua Tesla disegnata nel suo colore, con batteria, ricarica, aperture e pneumatici."
         : "Your Tesla drawn in its colour, with battery, charging, openings and tyres.",
       preview: true,
+    });
+  }
+  if (!window.customCards.some((c) => c.type === "tesla-dashboard-map-card")) {
+    window.customCards.push({
+      type: "tesla-dashboard-map-card",
+      name: it ? "Tesla Dashboard – mappa" : "Tesla Dashboard – map",
+      description: it
+        ? "Posizione e percorso dell'auto, con selettore di data e ora (di default oggi)."
+        : "Position and route of the car, with a date and time range (today by default).",
     });
   }
   window.customStrategies = window.customStrategies || [];
