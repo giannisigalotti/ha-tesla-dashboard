@@ -95,6 +95,20 @@ answers. Values that say what the car is doing right now (online, asleep, gear, 
 never taken from the old ones, and a value is only saved after the car has answered (before
 that Tesla Fleet reports made-up values, such as a front trunk *open*).
 
+### Commands with Tesla Custom Integration
+
+Tesla Custom Integration set up with the plain Tesla login (Owner API) can only **read**
+the car (and wake it): since 2024 Tesla refuses its commands on Model 3, Model Y and recent
+Model S/X, because they are not signed with a key paired with the car. In the Home
+Assistant log they show as `TeslaException`.
+
+For the commands use **Tesla Fleet**, **Teslemetry** or **Tessie**, which sign them with
+their *virtual key*. Pair it car by car with the link given by the integration (for Tesla
+Fleet `https://tesla.com/_ak/<your app domain>`, opened on the phone with the Tesla app),
+then tap the key card in the car. In the card set `commands` (*Commands from* in the
+editor) to that integration; you can keep Tesla Custom for the data. An entity of Tesla
+Custom set in `buttons` wins over `commands`.
+
 ## Dashboard and sections
 
 `custom:tesla-dashboard` builds a whole dashboard, a section per car with title, card and
@@ -133,7 +147,9 @@ nothing until it is opened. In the dashboard strategy and in sections, `map_coll
 ## Limits
 
 Cars are read, not configured: a button only shows when the source integration has the
-entity. Drawn models: Model 3 and Model Y.
+entity. Drawn models: Model 3 and Model Y. Tesla Custom Integration only reads the car: for
+commands use Tesla Fleet, Teslemetry or Tessie (see *Commands with Tesla Custom
+Integration*).
 
 ## License
 

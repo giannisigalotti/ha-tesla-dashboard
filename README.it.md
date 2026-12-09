@@ -119,6 +119,20 @@ cosa sta facendo l'auto adesso (online, addormentata, marcia, velocità) non ven
 da quelli vecchi, e un valore viene salvato solo dopo che l'auto ha risposto (prima Tesla
 Fleet dichiara valori inventati, come un frunk *aperto*).
 
+### Comandi con Tesla Custom Integration
+
+Tesla Custom Integration configurata con il normale accesso Tesla (Owner API) può solo
+**leggere** l'auto (e svegliarla): dal 2024 Tesla rifiuta i suoi comandi su Model 3,
+Model Y e Model S/X recenti, perché non sono firmati con una chiave abbinata all'auto. Nel
+log di Home Assistant compaiono come `TeslaException`.
+
+Per i comandi usa **Tesla Fleet**, **Teslemetry** o **Tessie**, che li firmano con la loro
+*chiave virtuale*. Abbinala auto per auto con il link indicato dall'integrazione (per Tesla
+Fleet `https://tesla.com/_ak/<dominio della tua app>`, aperto sul telefono con l'app Tesla),
+poi appoggia la key card in auto. Nella card imposta `commands` (*Comandi da* nell'editor)
+su quell'integrazione; Tesla Custom può restare per i dati. Un'entità di Tesla Custom
+indicata in `buttons` vince su `commands`.
+
 ## Dashboard e sections
 
 La strategy `custom:tesla-dashboard` crea da sola la dashboard, una section per auto
@@ -178,6 +192,8 @@ carica niente finché non la apri. Nella strategy della dashboard e nelle sectio
 - Le auto sono lette, non configurate: se un'entità manca nell'integrazione di origine,
   il relativo pulsante non compare.
 - Modelli disegnati: Model 3 e Model Y.
+- Tesla Custom Integration legge soltanto l'auto: per i comandi servono Tesla Fleet,
+  Teslemetry o Tessie (vedi *Comandi con Tesla Custom Integration*).
 
 ## Licenza
 
