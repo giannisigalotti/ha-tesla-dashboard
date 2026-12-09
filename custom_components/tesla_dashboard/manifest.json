@@ -1,8 +1,8 @@
 {
   "domain": "tesla_dashboard",
   "name": "Tesla Dashboard",
-  "codeowners": ["@giannisigalotti"],
   "after_dependencies": ["recorder"],
+  "codeowners": ["@giannisigalotti"],
   "config_flow": true,
   "dependencies": ["frontend", "http", "websocket_api"],
   "documentation": "https://github.com/giannisigalotti/ha-tesla-dashboard",
