@@ -105,7 +105,9 @@ ed ESPHome), *Sveglia l'auto* (le Zzz barrate, evidenziata quando l'auto dorme).
 Tesla Fleet, Teslemetry e Tessie l'icona di aggiornamento è già il comando di sveglia,
 perché non ne hanno un altro; appena l'auto risponde, la card chiede a Home Assistant di
 leggerla subito (altrimenti quelle integrazioni aggiornano solo ogni 10 minuti). Con Tesla
-Custom Integration anche *Aggiorna dati* sveglia l'auto.
+Custom Integration anche *Aggiorna dati* sveglia l'auto. Se la card legge i dati da Tesla
+Custom Integration mentre il comando arriva da un'altra (`commands`), viene premuto anche il
+pulsante di aggiornamento di Tesla Custom.
 
 **Dopo un riavvio con l'auto spenta.** Tesla Fleet, Teslemetry e Tessie ripartono vuote: quasi
 tutti i sensori restano *sconosciuto* finché l'auto non è sveglia durante un aggiornamento.

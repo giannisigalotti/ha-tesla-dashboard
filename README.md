@@ -81,8 +81,10 @@ and, when the source has a separate wake-up button (Tesla Custom Integration and
 *Wake the car* (the crossed-out Zzz, highlighted while the car is asleep). With
 Tesla Fleet, Teslemetry and Tessie the refresh icon is the wake-up command itself, since
 they have no other; once the car answers, the card asks Home Assistant to read it at once
-(otherwise those integrations only refresh every 10 minutes). With Tesla Custom Integration
-*Refresh data* also wakes the car.
+(otherwise those integrations only refresh every 10 minutes). If the card reads its data from
+Tesla Custom Integration while the command comes from another one (`commands`), the refresh
+button of Tesla Custom is pressed too. With Tesla Custom Integration *Refresh data* also wakes
+the car.
 
 **After a restart with the car asleep.** Tesla Fleet, Teslemetry and Tessie start empty: most
 sensors stay *unknown* until the car is awake during a refresh. The integration keeps the last

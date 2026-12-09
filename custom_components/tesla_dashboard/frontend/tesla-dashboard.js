@@ -1161,37 +1161,60 @@ class TeslaDashboardCard extends HTMLElement {
   }
 
   /**
-   * After the car was woken, ask Home Assistant to read it now. Tesla Fleet,
-   * Teslemetry and Tessie only do it on a timer (every 10 minutes), and waking
-   * the car does not start a read. When the wake command gave up (they wait about
-   * 30 seconds, the car may need longer) the read is retried for a couple of minutes.
+   * After the car was woken (or its data refreshed), read it now. Tesla Fleet,
+   * Teslemetry and Tessie only read on a timer (every 10 minutes) and waking the car
+   * does not start a read: Home Assistant is asked to. Tesla Custom has a button that
+   * reads at once: it is pressed when the card takes its data from there while the
+   * command came from another integration. When the wake command gave up (Fleet waits
+   * about 30 seconds, the car may need longer) the reads are retried for a couple of minutes.
    */
   _readNow(buttonId, failed = false) {
     const v = this._vehicle;
     if (!v || !this._hass) return;
-    // The source integration the pressed button belongs to, and that car's entities.
-    const src = (v.sources || []).find((x) => Object.values(x.entities).includes(buttonId));
-    const platform = src ? src.source : this._hass.entities && this._hass.entities[buttonId] && this._hass.entities[buttonId].platform;
-    if (!FLEET_FAMILY.includes(platform)) return;
-    const pool = src ? src.entities : v.entities;
-    const sensor = pool.battery_level || Object.values(pool).find((id) => id.startsWith("sensor."));
-    const probe = pool.online || pool.battery_level;
-    if (!sensor) return;
-    const read = () =>
-      Promise.resolve(this._hass.callService("homeassistant", "update_entity", { entity_id: sensor })).catch(() => {});
+    const sources = v.sources || [];
+    // The integration the pressed button belongs to, and the one the card reads from.
+    let from = sources.find((x) => Object.values(x.entities).includes(buttonId));
+    if (!from) {
+      const platform = this._hass.entities && this._hass.entities[buttonId] && this._hass.entities[buttonId].platform;
+      if (FLEET_FAMILY.includes(platform)) from = { source: platform, entities: v.entities };
+    }
+    const data = sources.find((x) => x.source === v.source);
+    const targets = [];
+    const add = (src) => {
+      if (!src || targets.some((t) => t.src === src)) return;
+      const e = src.entities;
+      const probe = e.online || e.battery_level;
+      if (FLEET_FAMILY.includes(src.source)) {
+        const sensor = e.battery_level || Object.values(e).find((id) => id.startsWith("sensor."));
+        if (sensor) targets.push({ src, probe, read: () => this._call("homeassistant", "update_entity", sensor), slow: false });
+      } else if (src.source === "tesla_custom" && src !== from && e.refresh) {
+        targets.push({ src, probe, read: () => this._call("button", "press", e.refresh), slow: true });
+      }
+    };
+    add(from);
+    add(data);
+    if (!targets.length) return;
     if (!failed) {
-      read();
+      targets.forEach((t) => t.read());
       return;
     }
+    const isOn = (t) => {
+      const state = t.probe && this._hass.states[t.probe];
+      return Boolean(state && state.state === "on");
+    };
     let tries = 0;
     const poll = () => {
-      const state = probe && this._hass.states[probe];
-      if (tries >= 8 || (tries > 0 && state && state.state === "on")) return;
+      if (tries >= 8 || (tries > 0 && targets.every(isOn))) return;
       tries++;
-      read();
+      // The button of Tesla Custom wakes the car and waits: only a couple of times.
+      targets.filter((t) => !isOn(t) && (!t.slow || tries === 1 || tries === 4)).forEach((t) => t.read());
       setTimeout(poll, 15000);
     };
     setTimeout(poll, 10000);
+  }
+
+  _call(domain, service, entityId) {
+    return Promise.resolve(this._hass.callService(domain, service, { entity_id: entityId })).catch(() => {});
   }
 
   /** The states as the card shows them: real ones, old ones for the missing and commands in flight. */
