@@ -88,7 +88,7 @@ In a sections view, *Add section → Tesla Dashboard* adds the section of a sing
 
 The `map` part of the dashboard and sections is a card of its own, `custom:tesla-dashboard-map-card`:
 the position of the car and its route, with chips for *Today* (the default), *Yesterday*,
-*24 hours* and *7 days* and two date-time fields (*From* / *To*) for any other range.
+*24 hours* and *7 days*, arrows for the previous and next day, and two date-time fields (*From* / *To*) for any other range.
 It reads the history of the car's location tracker, so the Home Assistant recorder must
 keep it. Used alone:
 

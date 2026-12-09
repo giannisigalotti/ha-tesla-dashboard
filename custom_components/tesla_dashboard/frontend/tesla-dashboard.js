@@ -1883,6 +1883,8 @@ const MAP_TEXT = {
     yesterday: "Ieri",
     last24: "24 ore",
     week: "7 giorni",
+    prevDay: "Giorno precedente",
+    nextDay: "Giorno successivo",
     from: "Dal",
     to: "Al",
     points: "{n} posizioni",
@@ -1898,6 +1900,8 @@ const MAP_TEXT = {
     yesterday: "Yesterday",
     last24: "24 hours",
     week: "7 days",
+    prevDay: "Previous day",
+    nextDay: "Next day",
     from: "From",
     to: "To",
     points: "{n} positions",
@@ -1937,6 +1941,30 @@ export function mapRange(preset, now = new Date()) {
   }
 }
 
+/**
+ * The range one step back (-1) or forward (+1). A range of about a day moves by
+ * calendar days (landing on "today" or "yesterday" when it can); a longer one moves
+ * by its own length. Returns null when it would go past now.
+ */
+export function shiftRange(range, dir, now = new Date()) {
+  const day = (d, n = 0) => new Date(d.getFullYear(), d.getMonth(), d.getDate() + n);
+  const end = range.end || now;
+  const span = end - range.start;
+  if (span <= 26 * 3600000) {
+    const target = day(range.start, dir);
+    const today = day(now);
+    if (target > today) return null;
+    if (target.getTime() === today.getTime()) return { preset: "today", range: mapRange("today", now) };
+    const preset = target.getTime() === day(now, -1).getTime() ? "yesterday" : "custom";
+    return { preset, range: { start: target, end: day(target, 1) } };
+  }
+  const start = new Date(range.start.getTime() + dir * span);
+  const stop = new Date(end.getTime() + dir * span);
+  if (dir > 0 && range.end === null) return null;
+  if (stop > now) return { preset: "custom", range: { start: new Date(now.getTime() - span), end: null } };
+  return { preset: "custom", range: { start, end: stop } };
+}
+
 /** Positions from a history answer, without consecutive repeats. */
 export function historyPoints(response, entityId) {
   const states = (response && response[entityId]) || [];
@@ -1964,6 +1992,8 @@ const MAP_CSS = `
   .bar { display: flex; flex-wrap: wrap; gap: 8px; align-items: center; padding: 10px 16px; }
   .chip { border: 1px solid var(--divider-color); background: transparent; color: var(--primary-text-color);
     border-radius: 16px; padding: 4px 12px; font: inherit; font-size: 13px; cursor: pointer; }
+  .chip.nav { padding: 4px 10px; font-size: 15px; line-height: 1; }
+  .chip:disabled { opacity: 0.35; cursor: default; }
   .chip.on { background: var(--primary-color); border-color: var(--primary-color); color: var(--text-primary-color, #fff); }
   .range { display: flex; flex-wrap: wrap; gap: 8px 14px; padding: 0 16px 10px; color: var(--secondary-text-color); font-size: 13px; }
   .range label { display: flex; align-items: center; gap: 6px; }
@@ -2051,7 +2081,11 @@ export class TeslaDashboardMapCard extends HTMLElement {
     this.shadowRoot.innerHTML = `<style>${MAP_CSS}</style>
       <ha-card>
         ${title ? `<div class="head">${title}</div>` : ""}
-        <div class="bar">${MAP_PRESETS.map((p) => `<button class="chip" data-preset="${p}">${T[p]}</button>`).join("")}</div>
+        <div class="bar">
+          <button class="chip nav" id="prev" title="${T.prevDay}" aria-label="${T.prevDay}">‹</button>
+          ${MAP_PRESETS.map((p) => `<button class="chip" data-preset="${p}">${T[p]}</button>`).join("")}
+          <button class="chip nav" id="next" title="${T.nextDay}" aria-label="${T.nextDay}">›</button>
+        </div>
         <div class="range">
           <label>${T.from} <input type="datetime-local" id="from"></label>
           <label>${T.to} <input type="datetime-local" id="to"></label>
@@ -2060,7 +2094,16 @@ export class TeslaDashboardMapCard extends HTMLElement {
         <div class="status" id="status"></div>
       </ha-card>`;
     const root = this.shadowRoot;
-    root.querySelectorAll(".chip").forEach((b) =>
+    for (const [id, dir] of [["prev", -1], ["next", 1]]) {
+      root.getElementById(id).addEventListener("click", () => {
+        const step = shiftRange(this._range, dir);
+        if (!step) return;
+        this._preset = step.preset;
+        this._range = step.range;
+        this._load();
+      });
+    }
+    root.querySelectorAll(".chip[data-preset]").forEach((b) =>
       b.addEventListener("click", () => {
         this._preset = b.dataset.preset;
         this._range = mapRange(this._preset);
@@ -2110,7 +2153,8 @@ export class TeslaDashboardMapCard extends HTMLElement {
 
   _syncControls() {
     const root = this.shadowRoot;
-    root.querySelectorAll(".chip").forEach((b) => b.classList.toggle("on", b.dataset.preset === this._preset));
+    root.querySelectorAll(".chip[data-preset]").forEach((b) => b.classList.toggle("on", b.dataset.preset === this._preset));
+    root.getElementById("next").disabled = !shiftRange(this._range, 1);
     const end = this._range.end || new Date();
     const from = root.getElementById("from");
     const to = root.getElementById("to");

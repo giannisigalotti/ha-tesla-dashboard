@@ -130,7 +130,7 @@ la sorgente dei comandi e gli override dei pulsanti.
 
 La parte `map` della dashboard e delle section è una card a sé,
 `custom:tesla-dashboard-map-card`: posizione e percorso dell'auto, con i pulsanti *Oggi*
-(il predefinito), *Ieri*, *24 ore* e *7 giorni* e due campi data-ora (*Dal* / *Al*) per
+(il predefinito), *Ieri*, *24 ore* e *7 giorni*, le frecce per il giorno precedente e successivo e due campi data-ora (*Dal* / *Al*) per
 qualsiasi altro intervallo. Legge la cronologia del tracker di posizione dell'auto, quindi
 il recorder di Home Assistant deve conservarla. Usata da sola:
 
