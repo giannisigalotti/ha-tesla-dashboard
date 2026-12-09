@@ -1,2 +1,5 @@
 pytest-homeassistant-custom-component
 home-assistant-frontend
+# Libraries of the Tessie integration, set up for real in tests/test_tessie.py
+tesla-fleet-api
+tessie-api
