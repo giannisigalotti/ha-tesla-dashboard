@@ -2067,16 +2067,32 @@ export class TeslaDashboardMapCard extends HTMLElement {
         this._load();
       }),
     );
-    root.getElementById("from").addEventListener("change", (e) => this._edit("start", e.target.value));
-    root.getElementById("to").addEventListener("change", (e) => this._edit("end", e.target.value));
+    // Browsers differ on when a date-time field reports a pick (on every segment, when the
+    // picker closes, or only on blur), so listen to all of them and apply after a short pause.
+    for (const [id, which] of [["from", "start"], ["to", "end"]]) {
+      const input = root.getElementById(id);
+      for (const type of ["input", "change", "blur"]) {
+        input.addEventListener(type, () => this._queueEdit(which, input.value));
+      }
+    }
     this._map = undefined;
     this._fallback = undefined;
     this._built = true;
   }
 
+  _queueEdit(which, value) {
+    clearTimeout(this._editTimer);
+    this._editTimer = setTimeout(() => this._edit(which, value), 600);
+  }
+
   _edit(which, value) {
     const date = value ? new Date(value) : null;
     if (which === "start" && !date) return;
+    const current = this._range[which];
+    if (date && current && Math.abs(date - current) < 60000) return;
+    if (!date && !current) return;
+    // a "to" field left showing the current time is not an edit
+    if (which === "end" && !current && date && Math.abs(date - new Date()) < 120000) return;
     this._preset = "custom";
     this._range = { ...this._range, [which]: date };
     if (this._range.end && this._range.end <= this._range.start) {
@@ -2098,8 +2114,9 @@ export class TeslaDashboardMapCard extends HTMLElement {
     const end = this._range.end || new Date();
     const from = root.getElementById("from");
     const to = root.getElementById("to");
-    from.value = toLocalInput(this._range.start);
-    to.value = toLocalInput(end);
+    // never overwrite the field the user is typing in
+    if (root.activeElement !== from) from.value = toLocalInput(this._range.start);
+    if (root.activeElement !== to) to.value = toLocalInput(end);
     from.max = to.max = toLocalInput(new Date());
   }
 
@@ -2143,7 +2160,10 @@ export class TeslaDashboardMapCard extends HTMLElement {
     if (token !== this._token) return;
     if (await this._haMap()) {
       this._showRoute(points, end - start > 144 * 3600000);
-      this._setStatus(points.length ? T.points.replace("{n}", points.length) : T.none);
+      const fmt = (d) => d.toLocaleString(this._hass.language || undefined, { day: "2-digit", month: "2-digit", hour: "2-digit", minute: "2-digit" });
+      this._setStatus(
+        (points.length ? T.points.replace("{n}", points.length) : T.none) + `  ·  ${fmt(start)} → ${fmt(end)}`,
+      );
     } else {
       this._showFallback(start);
       this._setStatus(T.onlyNow);
