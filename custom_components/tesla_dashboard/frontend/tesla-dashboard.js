@@ -358,6 +358,7 @@ const CARD_TEXT = {
     windows: "Finestrini",
     confirm: "Confermi operazione selezionata?",
     refresh: "Aggiorna dati",
+    wake: "Sveglia l'auto",
     failed: "Comando non riuscito",
   },
   en: {
@@ -380,6 +381,7 @@ const CARD_TEXT = {
     windows: "Windows",
     confirm: "Confirm the selected action?",
     refresh: "Refresh data",
+    wake: "Wake the car",
     failed: "Command failed",
   },
 };
@@ -653,6 +655,9 @@ export function studioCard(ctx) {
     `<b>${pct == null ? "" : Math.round(pct) + "%"}</b><span>${esc(fmt("battery_range") || "")}</span>` +
     (s.charging ? mdi("mdi:lightning-bolt") : "") +
     `</div><div class="status">${esc(statusText)}${locked ? "" : lock ? " · " + U.unlocked : ""}</div></div>` +
+    (E.wake
+      ? `<div class="wake press${s.status === "asleep" ? " asleep" : ""}${busy("wake")}" data-k="m-wake" title="${esc(T.wake)}"${act(`press:${E.wake}`)}>${mdi("mdi:sleep-off")}</div>`
+      : "") +
     (E.refresh
       ? `<div class="refresh press${busy("refresh") ? " spinning" : ""}" data-k="m-refresh"${act(`press:${E.refresh}`)}>${mdi("mdi:refresh")}</div>`
       : "") +
@@ -789,6 +794,8 @@ const STUDIO_CSS = `
   .st .line ha-icon { --mdc-icon-size: 18px; color: #30d158; }
   .st .status { color: #9b9ca0; font-size: 14px; margin-top: 4px; }
   .st .refresh { position: absolute; top: 4px; right: 0; color: #9b9ca0; padding: 6px; }
+  .st .wake { position: absolute; top: 4px; right: 36px; color: #9b9ca0; padding: 6px; }
+  .st .wake.asleep { color: #e6e6e6; }
   .st .bat { position: relative; width: 44px; height: 14px; border: 1.5px solid #8e8f93; border-radius: 4px; padding: 1.5px; box-sizing: border-box; cursor: pointer; }
   .st .bat::after { content: ""; position: absolute; right: -4.5px; top: 3.5px; width: 2.5px; height: 4px; background: #8e8f93; border-radius: 0 1px 1px 0; }
   .st .bat .fill { height: 100%; border-radius: 1.5px; transition: width .8s ease, background .4s; max-width: 100%; }
@@ -1259,6 +1266,7 @@ export const BUTTON_ROLES = {
   honk: ["button", "script"],
   keyless_driving: ["button", "script"],
   refresh: ["button", "script"],
+  wake: ["button", "script"],
   seat_heater_front_left: ["select"],
   seat_heater_front_right: ["select"],
   seat_heater_rear_left: ["select"],
@@ -1324,6 +1332,7 @@ const EDITOR_TEXT = {
       honk: "Clacson",
       keyless_driving: "Avvio senza chiave",
       refresh: "Aggiorna dati",
+      wake: "Sveglia",
       seat_heater_front_left: "Sedile anteriore sinistro",
       seat_heater_front_right: "Sedile anteriore destro",
       seat_heater_rear_left: "Sedile posteriore sinistro",
@@ -1380,6 +1389,7 @@ const EDITOR_TEXT = {
       honk: "Honk",
       keyless_driving: "Keyless driving",
       refresh: "Refresh data",
+      wake: "Wake up",
       seat_heater_front_left: "Front left seat",
       seat_heater_front_right: "Front right seat",
       seat_heater_rear_left: "Rear left seat",

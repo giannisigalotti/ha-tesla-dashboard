@@ -40,6 +40,8 @@ def test_tesla_custom() -> None:
         EntityInfo("binary_sensor.doors", "vin123_doors"),
         EntityInfo("climate.hvac", "vin123_hvac_climate_system", "car_climate"),
         EntityInfo("device_tracker.loc", "vin123_location_tracker"),
+        EntityInfo("button.refresh", "vin123_force_data_update"),
+        EntityInfo("button.wake", "vin123_wake_up"),
     ]
     assert resolve_roles("tesla_custom", entities) == {
         roles.BATTERY_LEVEL: "sensor.battery",
@@ -47,6 +49,8 @@ def test_tesla_custom() -> None:
         roles.DOORS: "binary_sensor.doors",
         roles.CLIMATE: "climate.hvac",
         roles.LOCATION: "device_tracker.loc",
+        roles.REFRESH: "button.refresh",
+        roles.WAKE: "button.wake",
     }
 
 

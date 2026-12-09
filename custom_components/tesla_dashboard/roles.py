@@ -78,6 +78,7 @@ USER_PRESENT = "user_present"
 PARKING_BRAKE = "parking_brake"
 SOFTWARE_UPDATE = "software_update"
 REFRESH = "refresh"
+WAKE = "wake"
 FLASH_LIGHTS = "flash_lights"
 HONK = "honk"
 KEYLESS_DRIVING = "keyless_driving"
@@ -180,6 +181,7 @@ TESLA_CUSTOM_ADAPTER: Adapter = {
     PARKING_BRAKE: ("binary_sensor", ("parking_brake",)),
     SOFTWARE_UPDATE: ("update", ("software_update",)),
     REFRESH: ("button", ("force_data_update",)),
+    WAKE: ("button", ("wake_up",)),
     FLASH_LIGHTS: ("button", ("flash_lights",)),
     HONK: ("button", ("horn",)),
     KEYLESS_DRIVING: ("button", ("remote_start",)),
@@ -204,6 +206,7 @@ ESPHOME_ADAPTER: Adapter = {
     ASLEEP: ("binary_sensor", ("asleep",)),
     USER_PRESENT: ("binary_sensor", ("user_present",)),
     REFRESH: ("button", ("force_data_update",)),
+    WAKE: ("button", ("wake_up",)),
 }
 
 ADAPTERS: Mapping[str, Adapter] = {

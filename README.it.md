@@ -99,6 +99,12 @@ Toccare il disegno apre le informazioni dell'entità; i comandi (serratura, clim
 frunk, bagagliaio, sportello di ricarica, limite e corrente di ricarica, sedili,
 lampeggio, clacson) usano le entità dell'integrazione scelta.
 
+In alto a destra nella vista principale ci sono due icone: *Aggiorna dati* (la freccia
+circolare) e, quando la sorgente ha un pulsante di sveglia a parte (Tesla Custom Integration
+ed ESPHome), *Sveglia l'auto* (le Zzz barrate, evidenziata quando l'auto dorme). Con
+Tesla Fleet, Teslemetry e Tessie l'icona di aggiornamento è già il comando di sveglia,
+perché non ne hanno un altro. Con Tesla Custom Integration anche *Aggiorna dati* sveglia l'auto.
+
 ## Dashboard e sections
 
 La strategy `custom:tesla-dashboard` crea da sola la dashboard, una section per auto

@@ -76,6 +76,12 @@ above). Options of the visual editor: `vehicle`, `name`, `style` (`auto`, `studi
 `commands` (source integration of the commands, ESPHome included; the same car seen by two integrations is
 matched by VIN) and `buttons` (the entity behind every button).
 
+At the top right of the main view there are two icons: *Refresh data* (the circular arrow)
+and, when the source has a separate wake-up button (Tesla Custom Integration and ESPHome),
+*Wake the car* (the crossed-out Zzz, highlighted while the car is asleep). With
+Tesla Fleet, Teslemetry and Tessie the refresh icon is the wake-up command itself, since
+they have no other. With Tesla Custom Integration *Refresh data* also wakes the car.
+
 ## Dashboard and sections
 
 `custom:tesla-dashboard` builds a whole dashboard, a section per car with title, card and
