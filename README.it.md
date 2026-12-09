@@ -1,0 +1,127 @@
+# Tesla Dashboard
+
+[![hacs_badge](https://img.shields.io/badge/HACS-Custom-41BDF5.svg)](https://hacs.xyz)
+[![Validate](https://github.com/giannisigalotti/ha-tesla-dashboard/actions/workflows/validate.yml/badge.svg)](https://github.com/giannisigalotti/ha-tesla-dashboard/actions/workflows/validate.yml)
+[![Tests](https://github.com/giannisigalotti/ha-tesla-dashboard/actions/workflows/tests.yml/badge.svg)](https://github.com/giannisigalotti/ha-tesla-dashboard/actions/workflows/tests.yml)
+
+🇬🇧 *[Read in English](README.md)*
+
+Una dashboard per la tua Tesla, nello stile dell'app, **pronta senza assemblare
+nulla**: batteria, autonomia, ricarica, serratura, frunk e bagagliaio, sportello di
+ricarica, clima e sedili riscaldati, con l'auto disegnata nel suo colore.
+
+L'integrazione non ha credenziali proprie: **legge le auto che hai già configurato**
+con una di queste integrazioni, ne riconosce le entità e le offre alla card.
+
+> Integrazione non ufficiale, non affiliata a Tesla, Inc. Tesla, Model 3 e Model Y
+> sono marchi dei rispettivi proprietari.
+
+## Cosa serve
+
+Una (o più) di queste integrazioni, già configurata con la tua auto:
+
+- [Tesla Fleet](https://www.home-assistant.io/integrations/tesla_fleet/)
+- [Teslemetry](https://www.home-assistant.io/integrations/teslemetry/)
+- [Tessie](https://www.home-assistant.io/integrations/tessie/)
+- [Tesla Custom Integration](https://github.com/alandtse/tesla) (HACS)
+
+Home Assistant 2025.11 o successivo.
+
+## Installazione
+
+### HACS
+
+1. HACS → menu ⋮ → *Repository personalizzati* → aggiungi
+   `https://github.com/giannisigalotti/ha-tesla-dashboard`, categoria *Integrazione*.
+2. Installa **Tesla Dashboard** e riavvia Home Assistant.
+
+### Manuale
+
+Copia `custom_components/tesla_dashboard` nella cartella `custom_components` di
+Home Assistant e riavvia.
+
+## Configurazione
+
+*Impostazioni → Dispositivi e servizi → Aggiungi integrazione → Tesla Dashboard*:
+
+1. scegli l'auto e l'integrazione da cui leggere i dati (una voce per auto);
+2. scegli l'aspetto: modello (Model 3 o Model Y), colore e stile.
+
+Si cambiano in qualsiasi momento dalle opzioni della voce.
+
+**ESPHome (Bluetooth), facoltativo.** Se hai un dispositivo
+[esphome-tesla-ble](https://github.com/yoziru/esphome-tesla-ble), indicalo nelle opzioni
+dell'auto (*Dispositivo ESPHome*): compare tra le sorgenti dei comandi della card e delle
+strategy e fornisce limite e corrente di ricarica, aggiornamento dati e lo stato di
+sportello, portiere e batteria. Non sostituisce le altre integrazioni: non ha serratura,
+clima o aperture.
+
+### Stili
+
+| Stile | Cosa mostra |
+|---|---|
+| Automatico / Studio | L'auto del configuratore Tesla, caricata dal tuo browser al momento (non viene copiata né salvata); se non arriva, il disegno. |
+| Disegno | Auto disegnate da questa integrazione (Model 3 e Model Y, colore a scelta, frunk e bagagliaio che si aprono, cavo di ricarica animato). Nessuna immagine esterna. |
+
+Le immagini dello stile Studio provengono dal sito Tesla e restano soggette alle sue
+condizioni: se preferisci non caricarle, usa lo stile Disegno.
+
+## La card
+
+```yaml
+type: custom:tesla-dashboard-card
+vehicle: <id della voce>   # facoltativo con una sola auto
+```
+
+Quattro viste: principale, ricarica, comandi e clima (con i sedili riscaldati sull'auto
+vista dall'alto). Opzioni dell'editor grafico:
+
+| Opzione | Significato |
+|---|---|
+| `vehicle`, `name` | Auto e titolo |
+| `style` | `auto`, `studio` o `drawing` (se manca, vale quello scelto nelle opzioni dell'auto) |
+| `view` | `charge`, `controls` o `climate`: la card mostra solo quella vista |
+| `source` | Integrazione da cui leggere i dati, se la stessa auto è vista da più integrazioni (Fleet, Tesla Custom...; riconosciuta dal VIN) |
+| `commands` | Integrazione da cui prendere i comandi, anche l'ESPHome collegato all'auto |
+| `buttons` | Entità di ogni pulsante, modificabile una per una |
+
+Toccare il disegno apre le informazioni dell'entità; i comandi (serratura, clima,
+frunk, bagagliaio, sportello di ricarica, limite e corrente di ricarica, sedili,
+lampeggio, clacson) usano le entità dell'integrazione scelta.
+
+## Dashboard e sections
+
+La strategy `custom:tesla-dashboard` crea da sola la dashboard, una section per auto
+con titolo, card e mappa. Ha un editor grafico; in YAML:
+
+```yaml
+strategy:
+  type: custom:tesla-dashboard
+  title: Le mie Tesla
+  vehicles: []                 # tutte, oppure id/nomi delle auto
+  style: drawing               # facoltativo
+  source: tesla_custom         # da quale integrazione leggere i dati (facoltativo)
+  commands: esphome            # da quale prendere i comandi (facoltativo)
+  columns: 2                   # larghezza delle section, 1-4
+  parts:                       # cosa c'è nella section, nell'ordine
+    - [heading, card]
+    - [charge, climate, map]   # una lista di liste = più section per auto
+```
+
+Parti disponibili: `heading`, `card`, `charge`, `controls`, `climate`, `map` (la mappa
+compare se l'auto ha una posizione). La stessa strategy funziona anche per una singola
+vista (`strategy: { type: custom:tesla-dashboard }` dentro una vista).
+
+In una vista a sections, *Aggiungi section → Tesla Dashboard* aggiunge la section di
+una sola auto: scegli l'auto, lo stile, le parti (trascinandole per cambiare l'ordine),
+la sorgente dei comandi e gli override dei pulsanti.
+
+## Limiti
+
+- Le auto sono lette, non configurate: se un'entità manca nell'integrazione di origine,
+  il relativo pulsante non compare.
+- Modelli disegnati: Model 3 e Model Y.
+
+## Licenza
+
+[MIT](LICENSE)
