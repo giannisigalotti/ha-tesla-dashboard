@@ -4,6 +4,10 @@ Some source integrations (Tesla Fleet, Teslemetry, Tessie) start empty when Home
 Assistant restarts with the car asleep: most entities are "unknown" until the car is
 awake during a refresh. The card shows these saved values, marked as old, in the
 meantime.
+
+A value is only saved once the car has answered (its "online" entity has a value):
+before that some entities report made-up values (a front trunk "open" because there
+is no data), which must never become the last known value.
 """
 
 from __future__ import annotations
@@ -35,7 +39,7 @@ SKIPPED_ATTRIBUTES = frozenset(
 
 def storage_key(entry_id: str) -> str:
     """Name of the storage file of a car."""
-    return f"{DOMAIN}_{entry_id}_last"
+    return f"{DOMAIN}_{entry_id}_known"
 
 
 def is_known(state: State | None) -> bool:
@@ -47,11 +51,30 @@ class LastKnown:
     """Remember the last real state of some entities."""
 
     def __init__(
-        self, hass: HomeAssistant, entry_id: str, entity_ids: Iterable[str]
+        self,
+        hass: HomeAssistant,
+        entry_id: str,
+        groups: Iterable[tuple[str | None, Iterable[str]]],
     ) -> None:
-        """Set up the memory of a car."""
+        """Set up the memory of a car.
+
+        ``groups`` are the entities of each source integration with the entity that
+        tells whether the car answered (``None``: always trust the entities).
+        """
         self._hass = hass
-        self._entity_ids = sorted(set(entity_ids))
+        self._probe_of: dict[str, str | None] = {}
+        self._members: dict[str, list[str]] = {}
+        for probe, entity_ids in groups:
+            for entity_id in entity_ids:
+                if entity_id != probe:
+                    self._probe_of.setdefault(entity_id, probe)
+            if probe:
+                self._members.setdefault(probe, []).extend(
+                    e for e in entity_ids if e != probe
+                )
+        self._entity_ids = sorted(
+            set(self._probe_of) | {p for p in self._probe_of.values() if p}
+        )
         self._store: Store[dict[str, dict[str, Any]]] = Store(
             hass, STORAGE_VERSION, storage_key(entry_id)
         )
@@ -70,7 +93,7 @@ class LastKnown:
         saved = await self._store.async_load() or {}
         # Only entities the car still has.
         self._data = {k: v for k, v in saved.items() if k in self._entity_ids}
-        for entity_id in self._entity_ids:
+        for entity_id in self._probe_of:
             self._record(self._hass.states.get(entity_id))
         return async_track_state_change_event(
             self._hass, self._entity_ids, self._changed
@@ -79,11 +102,25 @@ class LastKnown:
     @callback
     def _changed(self, event: Event[EventStateChangedData]) -> None:
         """Record a new state."""
-        self._record(event.data["new_state"])
+        state = event.data["new_state"]
+        if state is None:
+            return
+        if state.entity_id in self._members and is_known(state):
+            # The car answered: what its entities say now is real.
+            for entity_id in self._members[state.entity_id]:
+                self._record(self._hass.states.get(entity_id))
+        self._record(state)
 
     def _record(self, state: State | None) -> None:
-        """Keep the state when it holds a value."""
-        if state is None or not is_known(state):
+        """Keep the state when it holds a value and the car has answered."""
+        if (
+            state is None
+            or not is_known(state)
+            or state.entity_id not in self._probe_of
+        ):
+            return
+        probe = self._probe_of.get(state.entity_id)
+        if probe and not is_known(self._hass.states.get(probe)):
             return
         attributes = {
             key: value

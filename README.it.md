@@ -113,7 +113,8 @@ L'integrazione conserva l'ultimo valore reale delle entità dell'auto (in `.stor
 allo storico delle posizioni; si cancellano con l'auto) e la card li mostra, con l'orario
 *Ultimi dati* in arancione accanto allo stato, finché l'auto non risponde. I valori che dicono
 cosa sta facendo l'auto adesso (online, addormentata, marcia, velocità) non vengono mai presi
-da quelli vecchi.
+da quelli vecchi, e un valore viene salvato solo dopo che l'auto ha risposto (prima Tesla
+Fleet dichiara valori inventati, come un frunk *aperto*).
 
 ## Dashboard e sections
 

@@ -106,10 +106,15 @@ async def _async_setup_last_known(
     sources = async_vehicle_sources(
         hass, vehicle, entry.options.get(CONF_ESPHOME_DEVICE)
     )
-    entity_ids = {
-        entity_id for source in sources for entity_id in source["entities"].values()
-    } | set(vehicle.roles.values())
-    memory = LastKnown(hass, entry.entry_id, entity_ids)
+    # Per source integration: its entities and the one that says the car answered.
+    groups = [
+        (
+            source["entities"].get("online") or source["entities"].get("battery_level"),
+            source["entities"].values(),
+        )
+        for source in sources
+    ]
+    memory = LastKnown(hass, entry.entry_id, groups)
     stop = await memory.async_start()
     remembered = hass.data.setdefault(KEY_LAST_KNOWN, {})
     remembered[entry.entry_id] = memory

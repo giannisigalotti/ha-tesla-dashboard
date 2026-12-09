@@ -89,7 +89,8 @@ sensors stay *unknown* until the car is awake during a refresh. The integration 
 real value of the car's entities (in `.storage`, next to the position history; they are deleted
 with the car) and the card shows them, with an orange *Last data* time next to the status, until the car
 answers. Values that say what the car is doing right now (online, asleep, gear, speed) are
-never taken from the old ones.
+never taken from the old ones, and a value is only saved after the car has answered (before
+that Tesla Fleet reports made-up values, such as a front trunk *open*).
 
 ## Dashboard and sections
 

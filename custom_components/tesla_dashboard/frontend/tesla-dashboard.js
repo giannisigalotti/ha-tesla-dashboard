@@ -1114,6 +1114,10 @@ class TeslaDashboardCard extends HTMLElement {
     if (!this._memory) {
       this._memory = new Map(Object.entries(v.last_known || {}));
     }
+    // Only once the car has answered: before that some entities report made-up
+    // values (Tesla Fleet: a front trunk "open" because there is no data).
+    const probe = this._hass.states[v.entities.online || v.entities.battery_level];
+    if (!probe || UNKNOWN.has(probe.state)) return;
     for (const id of new Set(Object.values(v.entities))) {
       const s = this._hass.states[id];
       if (s && !UNKNOWN.has(s.state)) {
@@ -1137,12 +1141,18 @@ class TeslaDashboardCard extends HTMLElement {
     if (probe && !UNKNOWN.has(probe.state)) return old;
     let newest = 0;
     for (const [role, id] of Object.entries(v.entities)) {
+      if (LIVE_ROLES.has(role)) continue;
       const live = states[id];
       const mem = this._memory.get(id);
-      if (LIVE_ROLES.has(role) || !mem || (live && !UNKNOWN.has(live.state))) continue;
-      const at = mem.at ? new Date(mem.at).getTime() : 0;
+      // Covers answer "open" when the car has not given any data: not to be believed.
+      const made = id.startsWith("cover.") && live && !UNKNOWN.has(live.state);
+      if (live && !UNKNOWN.has(live.state) && !made) continue;
+      if (!mem) {
+        if (made) old.set(id, { ...live, state: "unknown" });
+        continue;
+      }
       old.set(id, { entity_id: id, state: mem.state, attributes: mem.attributes, last_changed: mem.at, last_updated: mem.at, context: {} });
-      newest = Math.max(newest, at);
+      newest = Math.max(newest, mem.at ? new Date(mem.at).getTime() : 0);
     }
     if (old.size && newest) this._stale = newest;
     return old;
