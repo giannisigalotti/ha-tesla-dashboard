@@ -1088,20 +1088,22 @@ class TeslaDashboardCard extends HTMLElement {
     }
     this._signature = undefined;
     this._render();
-    Promise.resolve(this._hass.callService(domain, service, { entity_id: entityId, ...data }))
-      .then(() => onDone && onDone())
-      .catch(() => {
-      this._pending.delete(entityId);
-      this._fired.delete(entityId);
-      this._signature = undefined;
-      this._render();
-      const el = this.shadowRoot && this.shadowRoot.querySelector(".view.active");
-      if (el) {
-        el.classList.remove("err");
-        void el.offsetWidth;
-        el.classList.add("err");
-      }
-    });
+    Promise.resolve(this._hass.callService(domain, service, { entity_id: entityId, ...data })).then(
+      () => onDone && onDone(true),
+      () => {
+        this._pending.delete(entityId);
+        this._fired.delete(entityId);
+        this._signature = undefined;
+        this._render();
+        const el = this.shadowRoot && this.shadowRoot.querySelector(".view.active");
+        if (el) {
+          el.classList.remove("err");
+          void el.offsetWidth;
+          el.classList.add("err");
+        }
+        if (onDone) onDone(false);
+      },
+    );
   }
 
   /**
@@ -1161,21 +1163,35 @@ class TeslaDashboardCard extends HTMLElement {
   /**
    * After the car was woken, ask Home Assistant to read it now. Tesla Fleet,
    * Teslemetry and Tessie only do it on a timer (every 10 minutes), and waking
-   * the car does not start a read.
+   * the car does not start a read. When the wake command gave up (they wait about
+   * 30 seconds, the car may need longer) the read is retried for a couple of minutes.
    */
-  _readNow(buttonId) {
+  _readNow(buttonId, failed = false) {
     const v = this._vehicle;
-    const entities = this._hass && this._hass.entities;
-    if (!v || !entities) return;
-    const platform = entities[buttonId] && entities[buttonId].platform;
+    if (!v || !this._hass) return;
+    // The source integration the pressed button belongs to, and that car's entities.
+    const src = (v.sources || []).find((x) => Object.values(x.entities).includes(buttonId));
+    const platform = src ? src.source : this._hass.entities && this._hass.entities[buttonId] && this._hass.entities[buttonId].platform;
     if (!FLEET_FAMILY.includes(platform)) return;
-    const sameSource = Object.entries(v.entities).filter(
-      ([, id]) => id !== buttonId && id.startsWith("sensor.") && entities[id] && entities[id].platform === platform,
-    );
-    const target = (sameSource.find(([role]) => role === "battery_level") || sameSource[0] || [])[1];
-    if (target) {
-      Promise.resolve(this._hass.callService("homeassistant", "update_entity", { entity_id: target })).catch(() => {});
+    const pool = src ? src.entities : v.entities;
+    const sensor = pool.battery_level || Object.values(pool).find((id) => id.startsWith("sensor."));
+    const probe = pool.online || pool.battery_level;
+    if (!sensor) return;
+    const read = () =>
+      Promise.resolve(this._hass.callService("homeassistant", "update_entity", { entity_id: sensor })).catch(() => {});
+    if (!failed) {
+      read();
+      return;
     }
+    let tries = 0;
+    const poll = () => {
+      const state = probe && this._hass.states[probe];
+      if (tries >= 8 || (tries > 0 && state && state.state === "on")) return;
+      tries++;
+      read();
+      setTimeout(poll, 15000);
+    };
+    setTimeout(poll, 10000);
   }
 
   /** The states as the card shows them: real ones, old ones for the missing and commands in flight. */
@@ -1286,7 +1302,7 @@ class TeslaDashboardCard extends HTMLElement {
       if (next !== current) this._send(climateId, undefined, "climate", "set_temperature", { temperature: next });
     } else if (kind === "press") {
       // Refresh data / wake: the car answers, so read its data at once.
-      this._send(entityId, undefined, "button", "press", {}, () => this._readNow(entityId));
+      this._send(entityId, undefined, "button", "press", {}, (ok) => this._readNow(entityId, !ok));
     } else if (kind === "confirm") {
       if (window.confirm(T.confirm)) this._send(entityId, undefined, "button", "press");
     } else if (kind === "select" && stateObj) {
