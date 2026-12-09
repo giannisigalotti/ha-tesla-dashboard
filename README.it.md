@@ -29,7 +29,17 @@ Home Assistant 2025.11 o successivo.
 
 ## Installazione
 
-### HACS
+### Home Assistant 2026.11 o successivo: Marketplace
+
+HACS è ora integrato in Home Assistant e si chiama Marketplace.
+
+1. *Impostazioni → Marketplace → Add from link* (la voce può essere tradotta) e incolla
+   `https://github.com/giannisigalotti/ha-tesla-dashboard`. La prima volta Home Assistant
+   chiede di collegare il tuo account GitHub con un codice da inserire su GitHub.
+2. Apri la pagina **Tesla Dashboard** e scegli *Install*. Di solito un'integrazione è
+   pronta senza riavvio; se serve, lo segnala *Impostazioni → Sistema → Riparazioni*.
+
+### Home Assistant 2026.10 o precedente: HACS (installato a parte)
 
 1. HACS → menu ⋮ → *Repository personalizzati* → aggiungi
    `https://github.com/giannisigalotti/ha-tesla-dashboard`, categoria *Integrazione*.

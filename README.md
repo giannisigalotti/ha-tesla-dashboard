@@ -24,9 +24,19 @@ set up with your car. Home Assistant 2025.11 or later.
 
 ## Installation
 
-**HACS:** menu ⋮ → *Custom repositories* → add
-`https://github.com/giannisigalotti/ha-tesla-dashboard`, category *Integration*, then
-install **Tesla Dashboard** and restart Home Assistant.
+**Home Assistant 2026.11 or later: Marketplace** (HACS is now built into Home Assistant)
+
+1. *Settings → Marketplace → Add from link* and paste
+   `https://github.com/giannisigalotti/ha-tesla-dashboard`. The first time, Home Assistant
+   asks you to connect your GitHub account with a device code.
+2. Open the **Tesla Dashboard** page and select *Install*. An integration is usually
+   ready without a restart; if one is needed, *Settings → System → Repairs* tells you.
+
+**Home Assistant 2026.10 or earlier: HACS** (installed separately)
+
+1. HACS → menu ⋮ → *Custom repositories* → add
+   `https://github.com/giannisigalotti/ha-tesla-dashboard`, category *Integration*.
+2. Install **Tesla Dashboard** and restart Home Assistant.
 
 **Manual:** copy `custom_components/tesla_dashboard` into your `custom_components`
 folder and restart.
