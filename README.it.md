@@ -103,7 +103,17 @@ In alto a destra nella vista principale ci sono due icone: *Aggiorna dati* (la f
 circolare) e, quando la sorgente ha un pulsante di sveglia a parte (Tesla Custom Integration
 ed ESPHome), *Sveglia l'auto* (le Zzz barrate, evidenziata quando l'auto dorme). Con
 Tesla Fleet, Teslemetry e Tessie l'icona di aggiornamento è già il comando di sveglia,
-perché non ne hanno un altro. Con Tesla Custom Integration anche *Aggiorna dati* sveglia l'auto.
+perché non ne hanno un altro; appena l'auto risponde, la card chiede a Home Assistant di
+leggerla subito (altrimenti quelle integrazioni aggiornano solo ogni 10 minuti). Con Tesla
+Custom Integration anche *Aggiorna dati* sveglia l'auto.
+
+**Dopo un riavvio con l'auto spenta.** Tesla Fleet, Teslemetry e Tessie ripartono vuote: quasi
+tutti i sensori restano *sconosciuto* finché l'auto non è sveglia durante un aggiornamento.
+L'integrazione conserva l'ultimo valore reale delle entità dell'auto (in `.storage`, accanto
+allo storico delle posizioni; si cancellano con l'auto) e la card li mostra, con l'orario
+*Ultimi dati* in arancione accanto allo stato, finché l'auto non risponde. I valori che dicono
+cosa sta facendo l'auto adesso (online, addormentata, marcia, velocità) non vengono mai presi
+da quelli vecchi.
 
 ## Dashboard e sections
 

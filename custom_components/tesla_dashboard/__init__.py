@@ -16,6 +16,7 @@ from homeassistant.loader import async_get_integration
 
 from . import websocket
 from .const import (
+    CONF_ESPHOME_DEVICE,
     CONF_IDENTIFIER,
     CONF_SOURCE,
     CONF_TRACK_DAYS,
@@ -23,8 +24,10 @@ from .const import (
     DOMAIN,
     FRONTEND_FILE,
     FRONTEND_URL,
+    KEY_LAST_KNOWN,
 )
-from .discovery import async_get_vehicle
+from .discovery import Vehicle, async_get_vehicle, async_vehicle_sources
+from .lastknown import LastKnown, async_delete_saved
 from .track import TrackRecorder, TrackStore
 
 CONFIG_SCHEMA = cv.config_entry_only_config_schema(DOMAIN)
@@ -61,6 +64,7 @@ async def async_setup_entry(hass: HomeAssistant, entry: ConfigEntry) -> bool:
             translation_placeholders={"source": entry.data[CONF_SOURCE]},
         )
     await _async_setup_track(hass, entry, vehicle.roles.get("location"))
+    await _async_setup_last_known(hass, entry, vehicle)
     entry.async_on_unload(entry.add_update_listener(_async_options_updated))
     return True
 
@@ -95,6 +99,29 @@ async def _async_setup_track(
     )
 
 
+async def _async_setup_last_known(
+    hass: HomeAssistant, entry: ConfigEntry, vehicle: Vehicle
+) -> None:
+    """Remember the last real values of the car, to show them while it is asleep."""
+    sources = async_vehicle_sources(
+        hass, vehicle, entry.options.get(CONF_ESPHOME_DEVICE)
+    )
+    entity_ids = {
+        entity_id for source in sources for entity_id in source["entities"].values()
+    } | set(vehicle.roles.values())
+    memory = LastKnown(hass, entry.entry_id, entity_ids)
+    stop = await memory.async_start()
+    remembered = hass.data.setdefault(KEY_LAST_KNOWN, {})
+    remembered[entry.entry_id] = memory
+
+    @callback
+    def _forget() -> None:
+        stop()
+        remembered.pop(entry.entry_id, None)
+
+    entry.async_on_unload(_forget)
+
+
 async def _async_options_updated(hass: HomeAssistant, entry: ConfigEntry) -> None:
     """Reload after the appearance changed."""
     await hass.config_entries.async_reload(entry.entry_id)
@@ -106,5 +133,6 @@ async def async_unload_entry(hass: HomeAssistant, entry: ConfigEntry) -> bool:
 
 
 async def async_remove_entry(hass: HomeAssistant, entry: ConfigEntry) -> None:
-    """Delete the position history of a car that is removed."""
+    """Delete the saved data of a car that is removed."""
     await TrackStore(track_path(hass, entry.entry_id)).async_delete(hass)
+    await async_delete_saved(hass, entry.entry_id)

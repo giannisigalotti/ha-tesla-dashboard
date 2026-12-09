@@ -80,7 +80,16 @@ At the top right of the main view there are two icons: *Refresh data* (the circu
 and, when the source has a separate wake-up button (Tesla Custom Integration and ESPHome),
 *Wake the car* (the crossed-out Zzz, highlighted while the car is asleep). With
 Tesla Fleet, Teslemetry and Tessie the refresh icon is the wake-up command itself, since
-they have no other. With Tesla Custom Integration *Refresh data* also wakes the car.
+they have no other; once the car answers, the card asks Home Assistant to read it at once
+(otherwise those integrations only refresh every 10 minutes). With Tesla Custom Integration
+*Refresh data* also wakes the car.
+
+**After a restart with the car asleep.** Tesla Fleet, Teslemetry and Tessie start empty: most
+sensors stay *unknown* until the car is awake during a refresh. The integration keeps the last
+real value of the car's entities (in `.storage`, next to the position history; they are deleted
+with the car) and the card shows them, with an orange *Last data* time next to the status, until the car
+answers. Values that say what the car is doing right now (online, asleep, gear, speed) are
+never taken from the old ones.
 
 ## Dashboard and sections
 

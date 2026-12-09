@@ -3,6 +3,7 @@
 from __future__ import annotations
 
 from dataclasses import dataclass, field
+from typing import Any
 
 from homeassistant.core import HomeAssistant
 from homeassistant.helpers import device_registry as dr, entity_registry as er
@@ -98,6 +99,32 @@ def async_find_vehicles(hass: HomeAssistant) -> list[Vehicle]:
                 if vehicle := _vehicle_from_device(ent_reg, device, source):
                     vehicles.append(vehicle)
     return vehicles
+
+
+def async_vehicle_sources(
+    hass: HomeAssistant,
+    vehicle: Vehicle | None,
+    esphome_device: str | None = None,
+    everything: list[Vehicle] | None = None,
+) -> list[dict[str, Any]]:
+    """Return the same car in every source integration (matched by device or VIN).
+
+    ``esphome_device`` is an ESPHome (Tesla BLE) device the user linked to the car.
+    """
+    if everything is None:
+        everything = async_find_vehicles(hass)
+    sources: list[dict[str, Any]] = [
+        {"source": other.source, "entities": other.roles}
+        for other in everything
+        if vehicle
+        and (
+            other.device_id == vehicle.device_id
+            or (vehicle.vin is not None and other.vin == vehicle.vin)
+        )
+    ]
+    if esphome_device and (roles := async_esphome_roles(hass, esphome_device)):
+        sources.append({"source": SOURCE_ESPHOME, "entities": roles})
+    return sources
 
 
 def async_get_vehicle(

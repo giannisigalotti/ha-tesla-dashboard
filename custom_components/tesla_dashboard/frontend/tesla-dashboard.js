@@ -508,6 +508,7 @@ const STUDIO_TEXT = {
     locked: "Bloccata",
     unlocked: "Sbloccata",
     climateOff: "Spento",
+    stale: "Ultimi dati",
     frunk: "Frunk",
     trunk: "Bagagliaio",
     port: "Sportello",
@@ -529,6 +530,7 @@ const STUDIO_TEXT = {
     locked: "Locked",
     unlocked: "Unlocked",
     climateOff: "Off",
+    stale: "Last data",
     frunk: "Frunk",
     trunk: "Trunk",
     port: "Charge port",
@@ -654,7 +656,7 @@ export function studioCard(ctx) {
     `<div class="line">${E.battery_level ? batteryBar("m-bat") : ""}` +
     `<b>${pct == null ? "" : Math.round(pct) + "%"}</b><span>${esc(fmt("battery_range") || "")}</span>` +
     (s.charging ? mdi("mdi:lightning-bolt") : "") +
-    `</div><div class="status">${esc(statusText)}${locked ? "" : lock ? " · " + U.unlocked : ""}</div></div>` +
+    `</div><div class="status">${esc(statusText)}${locked ? "" : lock ? " · " + U.unlocked : ""}${ctx.stale ? ` · <span class="stale">${esc(staleLabel(ctx.stale, hass.language, U.stale))}</span>` : ""}</div></div>` +
     (E.wake
       ? `<div class="wake press${s.status === "asleep" ? " asleep" : ""}${busy("wake")}" data-k="m-wake" title="${esc(T.wake)}"${act(`press:${E.wake}`)}>${mdi("mdi:sleep-off")}</div>`
       : "") +
@@ -793,6 +795,7 @@ const STUDIO_CSS = `
   .st .line span { color: #9b9ca0; }
   .st .line ha-icon { --mdc-icon-size: 18px; color: #30d158; }
   .st .status { color: #9b9ca0; font-size: 14px; margin-top: 4px; }
+  .st .status .stale { color: #f5a623; }
   .st .refresh { position: absolute; top: 4px; right: 0; color: #9b9ca0; padding: 6px; }
   .st .wake { position: absolute; top: 4px; right: 36px; color: #9b9ca0; padding: 6px; }
   .st .wake.asleep { color: #e6e6e6; }
@@ -908,6 +911,25 @@ const esc = (t) =>
 
 const FAILED_PICTURES = new Set();
 
+/** Integrations whose data only refreshes on a timer (and starts empty after a restart). */
+const FLEET_FAMILY = ["tesla_fleet", "teslemetry", "tessie"];
+
+const UNKNOWN = new Set(["unknown", "unavailable"]);
+
+/** Roles that must never be shown from an old value: they say what the car is doing now. */
+const LIVE_ROLES = new Set(["online", "asleep", "user_present", "shift_state", "speed"]);
+
+/** "Last data 08:13", or with the day when it is not today. */
+export function staleLabel(ms, language, label) {
+  const lang = (language || "en").startsWith("it") ? "it" : "en";
+  const when = new Date(ms);
+  const time = when.toLocaleTimeString(lang, { hour: "2-digit", minute: "2-digit" });
+  const day = when.toDateString() === new Date().toDateString()
+    ? ""
+    : when.toLocaleDateString(lang, { day: "numeric", month: "short" }) + " ";
+  return `${label} ${day}${time}`;
+}
+
 class TeslaDashboardCard extends HTMLElement {
   constructor() {
     super();
@@ -942,6 +964,7 @@ class TeslaDashboardCard extends HTMLElement {
       const stateObj = hass.states[id];
       if (now > p.until || (stateObj && String(stateObj.state) === String(p.state))) this._pending.delete(id);
     }
+    this._remember();
     if (this._vehicle === undefined) this._load();
     else this._render();
   }
@@ -974,6 +997,8 @@ class TeslaDashboardCard extends HTMLElement {
       this._loading = false;
     }
     this._signature = undefined;
+    this._memory = undefined;
+    this._remember();
     this._render();
   }
 
@@ -1046,7 +1071,7 @@ class TeslaDashboardCard extends HTMLElement {
   }
 
   /** Call a service showing the expected state at once (until the car answers). */
-  _send(entityId, expected, domain, service, data = {}) {
+  _send(entityId, expected, domain, service, data = {}, onDone = undefined) {
     if (expected !== undefined) {
       this._pending.set(entityId, { state: expected, until: Date.now() + 45000 });
       setTimeout(() => {
@@ -1063,7 +1088,9 @@ class TeslaDashboardCard extends HTMLElement {
     }
     this._signature = undefined;
     this._render();
-    Promise.resolve(this._hass.callService(domain, service, { entity_id: entityId, ...data })).catch(() => {
+    Promise.resolve(this._hass.callService(domain, service, { entity_id: entityId, ...data }))
+      .then(() => onDone && onDone())
+      .catch(() => {
       this._pending.delete(entityId);
       this._fired.delete(entityId);
       this._signature = undefined;
@@ -1077,12 +1104,78 @@ class TeslaDashboardCard extends HTMLElement {
     });
   }
 
-  /** The states as the card shows them: real ones plus commands in flight. */
+  /**
+   * Remember the last real state of the car's entities. The page keeps its own
+   * memory; the integration's (saved across restarts) is where it starts from.
+   */
+  _remember() {
+    const v = this._vehicle;
+    if (!v || !this._hass) return;
+    if (!this._memory) {
+      this._memory = new Map(Object.entries(v.last_known || {}));
+    }
+    for (const id of new Set(Object.values(v.entities))) {
+      const s = this._hass.states[id];
+      if (s && !UNKNOWN.has(s.state)) {
+        this._memory.set(id, { state: s.state, attributes: s.attributes, at: s.last_updated });
+      }
+    }
+  }
+
+  /**
+   * Old values for entities that have none, but only while the car itself has
+   * not answered yet (right after a restart, with the car asleep): then "unknown"
+   * means "not read yet", not "no value". Sets ``this._stale`` to the newest time.
+   */
+  _oldStates() {
+    const old = new Map();
+    this._stale = null;
+    const v = this._vehicle;
+    if (!v || !this._hass || !this._memory || !this._memory.size) return old;
+    const states = this._hass.states;
+    const probe = states[v.entities.online || v.entities.battery_level];
+    if (probe && !UNKNOWN.has(probe.state)) return old;
+    let newest = 0;
+    for (const [role, id] of Object.entries(v.entities)) {
+      const live = states[id];
+      const mem = this._memory.get(id);
+      if (LIVE_ROLES.has(role) || !mem || (live && !UNKNOWN.has(live.state))) continue;
+      const at = mem.at ? new Date(mem.at).getTime() : 0;
+      old.set(id, { entity_id: id, state: mem.state, attributes: mem.attributes, last_changed: mem.at, last_updated: mem.at, context: {} });
+      newest = Math.max(newest, at);
+    }
+    if (old.size && newest) this._stale = newest;
+    return old;
+  }
+
+  /**
+   * After the car was woken, ask Home Assistant to read it now. Tesla Fleet,
+   * Teslemetry and Tessie only do it on a timer (every 10 minutes), and waking
+   * the car does not start a read.
+   */
+  _readNow(buttonId) {
+    const v = this._vehicle;
+    const entities = this._hass && this._hass.entities;
+    if (!v || !entities) return;
+    const platform = entities[buttonId] && entities[buttonId].platform;
+    if (!FLEET_FAMILY.includes(platform)) return;
+    const sameSource = Object.entries(v.entities).filter(
+      ([, id]) => id !== buttonId && id.startsWith("sensor.") && entities[id] && entities[id].platform === platform,
+    );
+    const target = (sameSource.find(([role]) => role === "battery_level") || sameSource[0] || [])[1];
+    if (target) {
+      Promise.resolve(this._hass.callService("homeassistant", "update_entity", { entity_id: target })).catch(() => {});
+    }
+  }
+
+  /** The states as the card shows them: real ones, old ones for the missing and commands in flight. */
   _viewHass() {
-    if (!this._pending.size) return this._hass;
+    const old = this._oldStates();
+    if (!this._pending.size && !old.size) return this._hass;
     const states = Object.create(this._hass.states);
+    for (const [id, o] of old) states[id] = o;
     for (const [id, p] of this._pending) {
-      const real = this._hass.states[id];
+      const real = states[id];
       if (real) states[id] = { ...real, state: p.state };
     }
     const hass = Object.create(this._hass);
@@ -1112,6 +1205,7 @@ class TeslaDashboardCard extends HTMLElement {
       fmt,
       pending: new Set(this._pending.keys()),
       fired: this._fired,
+      stale: this._stale,
     };
     const mode = this._mode;
     const carUrl = teslaImage(v.body, v.color);
@@ -1181,7 +1275,8 @@ class TeslaDashboardCard extends HTMLElement {
       const next = Math.min(max, Math.max(min, current + (entityId === "+" ? stepSize : -stepSize)));
       if (next !== current) this._send(climateId, undefined, "climate", "set_temperature", { temperature: next });
     } else if (kind === "press") {
-      this._send(entityId, undefined, "button", "press");
+      // Refresh data / wake: the car answers, so read its data at once.
+      this._send(entityId, undefined, "button", "press", {}, () => this._readNow(entityId));
     } else if (kind === "confirm") {
       if (window.confirm(T.confirm)) this._send(entityId, undefined, "button", "press");
     } else if (kind === "select" && stateObj) {

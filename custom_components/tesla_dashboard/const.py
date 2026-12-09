@@ -16,6 +16,9 @@ CONF_STYLE = "style"
 CONF_ESPHOME_DEVICE = "esphome_device"
 CONF_TRACK_DAYS = "track_days"
 
+# hass.data key of the memory of last known values (entry id -> LastKnown).
+KEY_LAST_KNOWN = f"{DOMAIN}_last_known"
+
 # How long the thinned-out position history is kept (0 turns it off).
 DEFAULT_TRACK_DAYS = 365
 MAX_TRACK_DAYS = 3650
