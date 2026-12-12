@@ -141,6 +141,11 @@ class LastKnown:
         }
         self._store.async_delay_save(lambda: self._data, SAVE_DELAY)
 
+    async def async_flush(self) -> None:
+        """Write what is waiting to be saved now (the entry is being unloaded)."""
+        if self._data:
+            await self._store.async_save(self._data)
+
     async def async_delete(self) -> None:
         """Forget everything, on disk too."""
         self._data = {}

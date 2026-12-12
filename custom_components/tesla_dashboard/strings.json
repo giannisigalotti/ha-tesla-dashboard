@@ -23,11 +23,24 @@
           "esphome_device": "The Tesla BLE device of this car, if you have one: its charge controls and data can be used from the card.",
           "track_days": "How many days to keep the points of the map, thinned out (about one point every 25 m), beyond the Home Assistant recorder. 0 turns the history off and deletes the saved points."
         }
+      },
+      "reconfigure": {
+        "title": "{name}: data source",
+        "description": "Read this car from another integration that sees it (same car or same VIN). The position history, the last known values and the cards stay as they are. Tesla Custom Integration only reads the car: for the commands choose Tesla Fleet, Teslemetry or Tessie.",
+        "data": {
+          "source": "Data from"
+        }
       }
     },
     "abort": {
       "no_vehicles": "No car available. Set up Tesla Fleet, Teslemetry, Tessie or Tesla Custom Integration first, or every car has already been added.",
-      "already_configured": "This car is already set up from this integration."
+      "already_configured": "This car is already set up from this integration.",
+      "no_other_source": "This car is only seen by {source}: add the same car to another Tesla integration (Tesla Fleet, Teslemetry, Tessie or Tesla Custom Integration) first.",
+      "source_unchanged": "The data source has not changed.",
+      "reconfigure_successful": "[%key:common::config_flow::abort::reconfigure_successful%]"
+    },
+    "error": {
+      "already_configured": "This car is already set up from this integration in another entry."
     }
   },
   "options": {

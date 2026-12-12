@@ -65,7 +65,6 @@ async def async_setup_entry(hass: HomeAssistant, entry: ConfigEntry) -> bool:
         )
     await _async_setup_track(hass, entry, vehicle.roles.get("location"))
     await _async_setup_last_known(hass, entry, vehicle)
-    entry.async_on_unload(entry.add_update_listener(_async_options_updated))
     return True
 
 
@@ -125,11 +124,8 @@ async def _async_setup_last_known(
         remembered.pop(entry.entry_id, None)
 
     entry.async_on_unload(_forget)
-
-
-async def _async_options_updated(hass: HomeAssistant, entry: ConfigEntry) -> None:
-    """Reload after the appearance changed."""
-    await hass.config_entries.async_reload(entry.entry_id)
+    # A reload (new options or another source) must not lose what is not saved yet.
+    entry.async_on_unload(memory.async_flush)
 
 
 async def async_unload_entry(hass: HomeAssistant, entry: ConfigEntry) -> bool:

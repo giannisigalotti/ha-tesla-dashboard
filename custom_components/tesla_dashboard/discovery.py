@@ -101,6 +101,27 @@ def async_find_vehicles(hass: HomeAssistant) -> list[Vehicle]:
     return vehicles
 
 
+def async_same_car(
+    hass: HomeAssistant,
+    vehicle: Vehicle | None,
+    everything: list[Vehicle] | None = None,
+) -> list[Vehicle]:
+    """Return the car as seen by every source integration (same device or VIN).
+
+    The car itself is in the list too.
+    """
+    if vehicle is None:
+        return []
+    if everything is None:
+        everything = async_find_vehicles(hass)
+    return [
+        other
+        for other in everything
+        if other.device_id == vehicle.device_id
+        or (vehicle.vin is not None and other.vin == vehicle.vin)
+    ]
+
+
 def async_vehicle_sources(
     hass: HomeAssistant,
     vehicle: Vehicle | None,
@@ -111,16 +132,9 @@ def async_vehicle_sources(
 
     ``esphome_device`` is an ESPHome (Tesla BLE) device the user linked to the car.
     """
-    if everything is None:
-        everything = async_find_vehicles(hass)
     sources: list[dict[str, Any]] = [
         {"source": other.source, "entities": other.roles}
-        for other in everything
-        if vehicle
-        and (
-            other.device_id == vehicle.device_id
-            or (vehicle.vin is not None and other.vin == vehicle.vin)
-        )
+        for other in async_same_car(hass, vehicle, everything)
     ]
     if esphome_device and (roles := async_esphome_roles(hass, esphome_device)):
         sources.append({"source": SOURCE_ESPHOME, "entities": roles})

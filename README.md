@@ -45,7 +45,15 @@ folder and restart.
 
 *Settings → Devices & services → Add integration → Tesla Dashboard*: pick the car and
 the integration to read it from (one entry per car), then the look: model, colour and
-style. Change them any time from the entry options.
+style. Change the look any time from the entry options.
+
+**Changing the data source.** When the same car is in more than one Tesla integration (same
+car or same VIN), you can switch the one it is read from without removing it: on the
+car's entry open *⋮ → Reconfigure* and pick *Data from*. The position history, the last
+known values and the cards that point to the car stay as they are; cards and sections
+that do not set `source` follow the new one. This is useful, for example, to move from
+Tesla Custom Integration (read only) to Tesla Fleet, Teslemetry or Tessie to get the
+commands. If the car is only seen by one integration, add it to another one first.
 
 **ESPHome (Bluetooth), optional.** If you have an
 [esphome-tesla-ble](https://github.com/yoziru/esphome-tesla-ble) device, pick it in the
@@ -72,7 +80,8 @@ vehicle: <entry id>   # optional with a single car
 Four views (main, charge, controls, climate with the heated seats on the car seen from
 above). Options of the visual editor: `vehicle`, `name`, `style` (`auto`, `studio`,
 `drawing`), `view` (`charge`, `controls` or `climate` to pin the card to one view),
-`source` (the integration the data is read from when several see the same car),
+`source` (the integration the data is read from when several see the same car; without
+it, the one chosen for the car, see *Changing the data source*),
 `commands` (source integration of the commands, ESPHome included; the same car seen by two integrations is
 matched by VIN) and `buttons` (the entity behind every button).
 

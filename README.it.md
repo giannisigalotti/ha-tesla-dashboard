@@ -57,7 +57,15 @@ Home Assistant e riavvia.
 1. scegli l'auto e l'integrazione da cui leggere i dati (una voce per auto);
 2. scegli l'aspetto: modello (Model 3 o Model Y), colore e stile.
 
-Si cambiano in qualsiasi momento dalle opzioni della voce.
+L'aspetto si cambia in qualsiasi momento dalle opzioni della voce.
+
+**Cambiare la fonte dei dati.** Se la stessa auto è in più integrazioni Tesla (stessa auto o
+stesso VIN), puoi cambiare quella da cui viene letta senza toglierla: sulla voce dell'auto
+apri *⋮ → Riconfigura* e scegli *Dati da*. Lo storico delle posizioni, gli ultimi valori
+noti e le card che puntano all'auto restano come sono; le card e le sections che non
+indicano `source` seguono la nuova fonte. Serve per esempio a passare da Tesla Custom
+Integration (solo lettura) a Tesla Fleet, Teslemetry o Tessie per avere i comandi. Se
+l'auto è vista da una sola integrazione, aggiungila prima a un'altra.
 
 **ESPHome (Bluetooth), facoltativo.** Se hai un dispositivo
 [esphome-tesla-ble](https://github.com/yoziru/esphome-tesla-ble), indicalo nelle opzioni
@@ -91,7 +99,7 @@ vista dall'alto). Opzioni dell'editor grafico:
 | `vehicle`, `name` | Auto e titolo |
 | `style` | `auto`, `studio` o `drawing` (se manca, vale quello scelto nelle opzioni dell'auto) |
 | `view` | `charge`, `controls` o `climate`: la card mostra solo quella vista |
-| `source` | Integrazione da cui leggere i dati, se la stessa auto è vista da più integrazioni (Fleet, Tesla Custom...; riconosciuta dal VIN) |
+| `source` | Integrazione da cui leggere i dati, se la stessa auto è vista da più integrazioni (Fleet, Tesla Custom...; riconosciuta dal VIN). Senza, quella scelta per l'auto (vedi *Cambiare la fonte dei dati*) |
 | `commands` | Integrazione da cui prendere i comandi, anche l'ESPHome collegato all'auto |
 | `buttons` | Entità di ogni pulsante, modificabile una per una |
 

@@ -9,6 +9,7 @@ from homeassistant.config_entries import (
     ConfigFlow,
     ConfigFlowResult,
     OptionsFlow,
+    OptionsFlowWithReload,
 )
 from homeassistant.core import callback
 from homeassistant.helpers.selector import (
@@ -42,8 +43,8 @@ from .const import (
     SOURCE_NAMES,
     STYLES,
 )
-from .discovery import Vehicle, async_find_vehicles
-from .roles import BODIES, guess_body
+from .discovery import Vehicle, async_find_vehicles, async_get_vehicle, async_same_car
+from .roles import BODIES, guess_body, vehicle_vin
 
 
 def appearance_schema(
@@ -182,6 +183,84 @@ class TeslaDashboardConfigFlow(ConfigFlow, domain=DOMAIN):
             description_placeholders={"name": self._vehicle.name},
         )
 
+    async def async_step_reconfigure(
+        self, user_input: dict[str, Any] | None = None
+    ) -> ConfigFlowResult:
+        """Read the car from another integration that sees it (same device or VIN).
+
+        The entry keeps its id, so its position history, last known values and the
+        cards that point to it stay as they are.
+        """
+        entry = self._get_reconfigure_entry()
+        current = async_get_vehicle(
+            self.hass, entry.data[CONF_SOURCE], entry.data[CONF_IDENTIFIER]
+        )
+        if current is not None:
+            same = async_same_car(self.hass, current)
+        elif vin := vehicle_vin(
+            entry.data[CONF_SOURCE], entry.data[CONF_IDENTIFIER], []
+        ):
+            # The integration the car came from is gone: find it by its VIN.
+            same = [v for v in async_find_vehicles(self.hass) if v.vin == vin]
+        else:
+            same = []
+        choices = {v.source: v for v in same}
+        if not set(choices) - {entry.data[CONF_SOURCE]}:
+            return self.async_abort(
+                reason="no_other_source",
+                description_placeholders={
+                    "source": SOURCE_NAMES.get(
+                        entry.data[CONF_SOURCE], entry.data[CONF_SOURCE]
+                    )
+                },
+            )
+
+        errors: dict[str, str] = {}
+        if user_input is not None:
+            chosen = choices[user_input[CONF_SOURCE]]
+            if chosen.source == entry.data[CONF_SOURCE]:
+                return self.async_abort(reason="source_unchanged")
+            taken = {
+                other.unique_id
+                for other in self._async_current_entries(include_ignore=False)
+                if other.entry_id != entry.entry_id
+            }
+            if chosen.unique_id in taken:
+                errors[CONF_SOURCE] = "already_configured"
+            else:
+                return self.async_update_reload_and_abort(
+                    entry,
+                    unique_id=chosen.unique_id,
+                    data_updates={
+                        CONF_SOURCE: chosen.source,
+                        CONF_IDENTIFIER: chosen.identifier,
+                    },
+                )
+
+        options = [
+            SelectOptionDict(value=source, label=SOURCE_NAMES.get(source, source))
+            for source in choices
+        ]
+        return self.async_show_form(
+            step_id="reconfigure",
+            data_schema=vol.Schema(
+                {
+                    vol.Required(
+                        CONF_SOURCE,
+                        default=(user_input or {}).get(
+                            CONF_SOURCE, entry.data[CONF_SOURCE]
+                        ),
+                    ): SelectSelector(
+                        SelectSelectorConfig(
+                            options=options, mode=SelectSelectorMode.LIST
+                        )
+                    )
+                }
+            ),
+            errors=errors,
+            description_placeholders={"name": entry.title},
+        )
+
     @staticmethod
     @callback
     def async_get_options_flow(config_entry: ConfigEntry) -> OptionsFlow:
@@ -189,8 +268,8 @@ class TeslaDashboardConfigFlow(ConfigFlow, domain=DOMAIN):
         return TeslaDashboardOptionsFlow()
 
 
-class TeslaDashboardOptionsFlow(OptionsFlow):
-    """Change the look of a car: drawing, colour, style, picture folder."""
+class TeslaDashboardOptionsFlow(OptionsFlowWithReload):
+    """Change the look of a car; the entry is reloaded when the options change."""
 
     async def async_step_init(
         self, user_input: dict[str, Any] | None = None

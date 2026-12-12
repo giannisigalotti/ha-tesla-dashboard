@@ -1458,6 +1458,8 @@ const EDITOR_TEXT = {
     buttons: "Pulsanti",
     buttonsHelp: "Ogni pulsante usa l'entità della sorgente scelta; puoi cambiarla qui.",
     asOptions: "Come nelle opzioni dell'auto",
+    asCar: "Come impostata per l'auto",
+    asEachCar: "Come impostata per ogni auto",
     auto: "Automatico (studio)",
     studio: "Studio (immagini del configuratore Tesla)",
     drawing: "Disegno",
@@ -1515,6 +1517,8 @@ const EDITOR_TEXT = {
     buttons: "Buttons",
     buttonsHelp: "Every button uses the entity of the chosen source; change it here.",
     asOptions: "As in the car options",
+    asCar: "As set for the car",
+    asEachCar: "As set for each car",
     auto: "Automatic (studio)",
     studio: "Studio (Tesla configurator pictures)",
     drawing: "Drawing",
@@ -1653,6 +1657,7 @@ class TeslaDashboardCardEditor extends HTMLElement {
     const T = EDITOR_TEXT[(this._hass.language || "en").startsWith("it") ? "it" : "en"];
     const cfg = this._config;
     const v = this._vehicle(cfg);
+    const base = v && pickVehicle(this._vehicles || [], cfg.vehicle);
     const defaults = v ? buttonEntities(v, cfg.commands) : {};
     const sources = v ? (v.sources || []).filter((s) => s.source !== v.source) : [];
     // Where the data can come from: any source with the whole car (not ESPHome).
@@ -1676,7 +1681,8 @@ class TeslaDashboardCardEditor extends HTMLElement {
                 select: {
                   mode: "dropdown",
                   options: [
-                    option("default", T.asOptions),
+                    // The source chosen for the car in its entry (Reconfigure).
+                    option("default", `${T.asCar} (${SOURCE_NAMES[base.source] || base.source})`),
                     ...dataSources.map((x) => option(x.source, SOURCE_NAMES[x.source] || x.source)),
                   ],
                 },
@@ -1910,7 +1916,7 @@ class TeslaViewEditor extends HTMLElement {
               selector: {
                 select: {
                   mode: "dropdown",
-                  options: [option("default", T.asOptions), ...dataSources.map((x) => option(x, SOURCE_NAMES[x] || x))],
+                  options: [option("default", T.asEachCar), ...dataSources.map((x) => option(x, SOURCE_NAMES[x] || x))],
                 },
               },
             },

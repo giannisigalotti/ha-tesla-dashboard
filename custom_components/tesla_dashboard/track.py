@@ -211,19 +211,28 @@ class TrackStore:
         await hass.async_add_executor_job(self._delete)
 
 
-async def async_backfill(hass: HomeAssistant, entity_id: str, days: int) -> list[Point]:
-    """Positions the recorder still has, thinned out (empty if it has none)."""
+async def async_backfill(
+    hass: HomeAssistant, entity_id: str, days: int, after: Point | None = None
+) -> list[Point]:
+    """Positions the recorder still has, thinned out (empty if it has none).
+
+    With ``after`` only the positions that follow that point are returned, thinned
+    out from it.
+    """
     if "recorder" not in hass.config.components:
         return []
     try:
         from homeassistant.components.recorder import get_instance, history  # noqa: PLC0415
 
         now = dt_util.utcnow()
+        start = now - timedelta(days=days)
+        if after is not None:
+            start = max(start, dt_util.utc_from_timestamp(after.ts))
         states = await get_instance(hass).async_add_executor_job(
             partial(
                 history.get_significant_states,
                 hass,
-                now - timedelta(days=days),
+                start,
                 now,
                 [entity_id],
                 include_start_time_state=True,
@@ -239,8 +248,9 @@ async def async_backfill(hass: HomeAssistant, entity_id: str, days: int) -> list
         p
         for state in states.get(entity_id, [])
         if (p := point_from_state(state)) is not None
+        and (after is None or p.ts > after.ts)
     ]
-    return thin(points)
+    return thin(points, after)
 
 
 class TrackRecorder:
@@ -260,13 +270,15 @@ class TrackRecorder:
     async def async_run(self) -> None:
         """Open the store, import what the recorder has, then follow the tracker."""
         await self.store.async_setup(self.hass)
-        if await self.store.async_count(self.hass) == 0:
-            points = await async_backfill(self.hass, self.entity_id, self.keep_days)
-            if points:
-                _LOGGER.debug(
-                    "Imported %s positions of %s", len(points), self.entity_id
-                )
-                await self.store.async_add(self.hass, points)
+        # Everything the recorder has when the history is new; otherwise what came
+        # after the last point kept (the tracker may also be a new one, when the car
+        # is now read from another integration).
+        points = await async_backfill(
+            self.hass, self.entity_id, self.keep_days, self.store.last
+        )
+        if points:
+            _LOGGER.debug("Imported %s positions of %s", len(points), self.entity_id)
+            await self.store.async_add(self.hass, points)
         await self.store.async_purge(self.hass, self.keep_days)
         self._unsubs = [
             async_track_state_change_event(

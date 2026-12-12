@@ -23,11 +23,24 @@
           "esphome_device": "Il dispositivo Tesla BLE di questa auto, se ce l'hai: i suoi controlli e dati di ricarica si possono usare dalla card.",
           "track_days": "Per quanti giorni tenere i punti della mappa, diradati (un punto ogni 25 m circa). Oltre il recorder di Home Assistant. 0 spegne lo storico e cancella i punti salvati."
         }
+      },
+      "reconfigure": {
+        "title": "{name}: fonte dei dati",
+        "description": "Leggi quest'auto da un'altra integrazione che la vede (stessa auto o stesso VIN). Lo storico delle posizioni, gli ultimi valori noti e le card restano come sono. Tesla Custom Integration legge soltanto l'auto: per i comandi scegli Tesla Fleet, Teslemetry o Tessie.",
+        "data": {
+          "source": "Dati da"
+        }
       }
     },
     "abort": {
       "no_vehicles": "Nessuna auto disponibile. Configura prima Tesla Fleet, Teslemetry, Tessie o Tesla Custom Integration, oppure tutte le auto sono già state aggiunte.",
-      "already_configured": "Questa auto è già configurata con questa integrazione."
+      "already_configured": "Questa auto è già configurata con questa integrazione.",
+      "no_other_source": "Quest'auto è vista solo da {source}: prima aggiungi la stessa auto a un'altra integrazione Tesla (Tesla Fleet, Teslemetry, Tessie o Tesla Custom Integration).",
+      "source_unchanged": "La fonte dei dati non è cambiata.",
+      "reconfigure_successful": "Fonte dei dati cambiata."
+    },
+    "error": {
+      "already_configured": "Quest'auto è già configurata da questa integrazione in un'altra voce."
     }
   },
   "options": {
