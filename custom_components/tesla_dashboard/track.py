@@ -257,12 +257,22 @@ class TrackRecorder:
     """Follows the location tracker of a car and keeps its thinned-out positions."""
 
     def __init__(
-        self, hass: HomeAssistant, store: TrackStore, entity_id: str, keep_days: int
+        self,
+        hass: HomeAssistant,
+        store: TrackStore,
+        entity_id: str,
+        keep_days: int,
+        fallback: str | None = None,
     ) -> None:
-        """Initialize the recorder."""
+        """Initialize the recorder.
+
+        ``fallback`` is another tracker of the car, used only while ``entity_id``
+        has no position (gone, unavailable or without coordinates).
+        """
         self.hass = hass
         self.store = store
         self.entity_id = entity_id
+        self.fallback = fallback
         self.keep_days = keep_days
         self._lock = asyncio.Lock()
         self._unsubs: list[Callable[[], None]] = []
@@ -276,18 +286,29 @@ class TrackRecorder:
         points = await async_backfill(
             self.hass, self.entity_id, self.keep_days, self.store.last
         )
+        if not points and self.fallback and self._position(self.entity_id) is None:
+            points = await async_backfill(
+                self.hass, self.fallback, self.keep_days, self.store.last
+            )
         if points:
             _LOGGER.debug("Imported %s positions of %s", len(points), self.entity_id)
             await self.store.async_add(self.hass, points)
         await self.store.async_purge(self.hass, self.keep_days)
+        trackers = [t for t in (self.entity_id, self.fallback) if t]
         self._unsubs = [
-            async_track_state_change_event(
-                self.hass, [self.entity_id], self._on_change
-            ),
+            async_track_state_change_event(self.hass, trackers, self._on_change),
             async_track_time_interval(self.hass, self._on_purge, PURGE_EVERY),
         ]
         # The tracker may have moved while the import ran: keep where it is now.
-        await self._async_keep(point_from_state(self.hass.states.get(self.entity_id)))
+        await self._async_keep(
+            self._position(self.entity_id) or self._position(self.fallback)
+        )
+
+    def _position(self, entity_id: str | None) -> Point | None:
+        """Where a tracker says the car is now."""
+        if not entity_id:
+            return None
+        return point_from_state(self.hass.states.get(entity_id))
 
     @callback
     def async_stop(self) -> None:
@@ -303,6 +324,13 @@ class TrackRecorder:
     @callback
     def _on_change(self, event: Event[EventStateChangedData]) -> None:
         point = point_from_state(event.data["new_state"])
+        if (
+            event.data["entity_id"] == self.fallback
+            and self._position(self.entity_id) is not None
+        ):
+            return  # the chosen tracker is working
+        if event.data["entity_id"] == self.entity_id and point is None:
+            point = self._position(self.fallback)
         if point is not None:
             self.hass.async_create_background_task(
                 self._async_keep(point), f"tesla_dashboard track {self.entity_id}"

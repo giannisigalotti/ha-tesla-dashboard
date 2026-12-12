@@ -141,6 +141,20 @@ def async_vehicle_sources(
     return sources
 
 
+def async_location_trackers(
+    hass: HomeAssistant, vehicle: Vehicle, chosen: str | None
+) -> tuple[str | None, str | None]:
+    """Return the tracker the position comes from and the one to fall back to.
+
+    ``chosen`` is the tracker picked in the car options (entity registry id or
+    entity id). The fallback is the tracker of the integration the car is read
+    from, used while the chosen one has no position.
+    """
+    own = vehicle.roles.get("location")
+    preferred = er.async_resolve_entity_id(er.async_get(hass), chosen or "") or own
+    return preferred, own if own != preferred else None
+
+
 def async_get_vehicle(
     hass: HomeAssistant, source: str, identifier: str
 ) -> Vehicle | None:

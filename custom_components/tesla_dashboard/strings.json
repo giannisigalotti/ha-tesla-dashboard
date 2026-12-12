@@ -52,15 +52,20 @@
           "color": "Colour",
           "style": "Style",
           "esphome_device": "ESPHome device (Bluetooth, optional)",
-          "track_days": "Days of position history"
+          "track_days": "Days of position history",
+          "location_entity": "Position from (optional)"
         },
         "data_description": {
           "style": "Automatic: the car from Tesla's configurator, drawn when the picture cannot be loaded.",
           "esphome_device": "The Tesla BLE device of this car, if you have one: its charge controls and data can be used from the card.",
-          "track_days": "How many days to keep the points of the map, thinned out (about one point every 25 m), beyond the Home Assistant recorder. 0 turns the history off and deletes the saved points."
+          "track_days": "How many days to keep the points of the map, thinned out (about one point every 25 m), beyond the Home Assistant recorder. 0 turns the history off and deletes the saved points.",
+          "location_entity": "Empty: the tracker of {source}, the integration the car is read from. Any device tracker with coordinates, for example the faster one of Tesla Custom Integration with TeslaMate, or a GPS in the car. A phone follows the person, also away from the car. Used by the map and the position history."
         },
         "description": "How the car looks in the dashboard."
       }
+    },
+    "error": {
+      "no_coordinates": "This tracker only tells the zone, without coordinates: it cannot draw the map."
     }
   },
   "selector": {

@@ -15,6 +15,9 @@ CONF_COLOR = "color"
 CONF_STYLE = "style"
 CONF_ESPHOME_DEVICE = "esphome_device"
 CONF_TRACK_DAYS = "track_days"
+# Device tracker the position comes from, when it is not the one of the source
+# integration (stored as entity registry id, or entity id if it has none).
+CONF_LOCATION = "location_entity"
 
 # hass.data key of the memory of last known values (entry id -> LastKnown).
 KEY_LAST_KNOWN = f"{DOMAIN}_last_known"

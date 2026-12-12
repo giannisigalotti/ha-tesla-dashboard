@@ -55,6 +55,16 @@ that do not set `source` follow the new one. This is useful, for example, to mov
 Tesla Custom Integration (read only) to Tesla Fleet, Teslemetry or Tessie to get the
 commands. If the car is only seen by one integration, add it to another one first.
 
+**Position from another tracker, optional.** The sources are not equal about the
+position: Tesla Fleet updates it about every 10 minutes while driving, Tesla Custom
+Integration with TeslaMate about every second. In the car options (*Position from*) you can
+pick any `device_tracker` with coordinates: it is used by the map and the position history
+only, everything else stays on the data source, also when a card sets `source`. Empty means
+the tracker of the data source. While the chosen tracker has no position (removed,
+unavailable, no coordinates) the one of the data source is used. A phone works too, but it
+follows the person, also away from the car. A tracker that stops updating but keeps its
+last position is not detected.
+
 **ESPHome (Bluetooth), optional.** If you have an
 [esphome-tesla-ble](https://github.com/yoziru/esphome-tesla-ble) device, pick it in the
 car options (*ESPHome device*): it becomes one more source for the commands of the card

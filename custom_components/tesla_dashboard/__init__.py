@@ -18,6 +18,7 @@ from . import websocket
 from .const import (
     CONF_ESPHOME_DEVICE,
     CONF_IDENTIFIER,
+    CONF_LOCATION,
     CONF_SOURCE,
     CONF_TRACK_DAYS,
     DEFAULT_TRACK_DAYS,
@@ -26,7 +27,12 @@ from .const import (
     FRONTEND_URL,
     KEY_LAST_KNOWN,
 )
-from .discovery import Vehicle, async_get_vehicle, async_vehicle_sources
+from .discovery import (
+    Vehicle,
+    async_get_vehicle,
+    async_location_trackers,
+    async_vehicle_sources,
+)
 from .lastknown import LastKnown, async_delete_saved
 from .track import TrackRecorder, TrackStore
 
@@ -63,8 +69,11 @@ async def async_setup_entry(hass: HomeAssistant, entry: ConfigEntry) -> bool:
             translation_key="vehicle_not_found",
             translation_placeholders={"source": entry.data[CONF_SOURCE]},
         )
-    await _async_setup_track(hass, entry, vehicle.roles.get("location"))
-    await _async_setup_last_known(hass, entry, vehicle)
+    location, fallback = async_location_trackers(
+        hass, vehicle, entry.options.get(CONF_LOCATION)
+    )
+    await _async_setup_track(hass, entry, location, fallback)
+    await _async_setup_last_known(hass, entry, vehicle, location)
     return True
 
 
@@ -74,7 +83,10 @@ def track_path(hass: HomeAssistant, entry_id: str) -> Path:
 
 
 async def _async_setup_track(
-    hass: HomeAssistant, entry: ConfigEntry, location: str | None
+    hass: HomeAssistant,
+    entry: ConfigEntry,
+    location: str | None,
+    fallback: str | None,
 ) -> None:
     """Keep a thinned-out position history of the car, longer than the recorder."""
     days = int(entry.options.get(CONF_TRACK_DAYS, DEFAULT_TRACK_DAYS))
@@ -85,7 +97,7 @@ async def _async_setup_track(
         return
     tracks = hass.data.setdefault(DOMAIN, {})
     tracks[entry.entry_id] = store
-    recorder = TrackRecorder(hass, store, location, days)
+    recorder = TrackRecorder(hass, store, location, days, fallback)
     entry.async_on_unload(recorder.async_stop)
 
     @callback
@@ -99,7 +111,7 @@ async def _async_setup_track(
 
 
 async def _async_setup_last_known(
-    hass: HomeAssistant, entry: ConfigEntry, vehicle: Vehicle
+    hass: HomeAssistant, entry: ConfigEntry, vehicle: Vehicle, location: str | None
 ) -> None:
     """Remember the last real values of the car, to show them while it is asleep."""
     sources = async_vehicle_sources(
@@ -113,6 +125,9 @@ async def _async_setup_last_known(
         )
         for source in sources
     ]
+    # A position tracker from outside the car's integrations is remembered too.
+    if location:
+        groups.append((None, [location]))
     memory = LastKnown(hass, entry.entry_id, groups)
     stop = await memory.async_start()
     remembered = hass.data.setdefault(KEY_LAST_KNOWN, {})

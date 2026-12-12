@@ -11,10 +11,14 @@ from homeassistant.config_entries import (
     OptionsFlow,
     OptionsFlowWithReload,
 )
-from homeassistant.core import callback
+from homeassistant.const import STATE_UNAVAILABLE, STATE_UNKNOWN
+from homeassistant.core import HomeAssistant, callback
+from homeassistant.helpers import entity_registry as er
 from homeassistant.helpers.selector import (
     DeviceSelector,
     DeviceSelectorConfig,
+    EntitySelector,
+    EntitySelectorConfig,
     NumberSelector,
     NumberSelectorConfig,
     NumberSelectorMode,
@@ -31,6 +35,7 @@ from .const import (
     CONF_COLOR,
     CONF_ESPHOME_DEVICE,
     CONF_IDENTIFIER,
+    CONF_LOCATION,
     CONF_SOURCE,
     CONF_STYLE,
     CONF_TRACK_DAYS,
@@ -107,6 +112,14 @@ def appearance_options(user_input: dict[str, Any]) -> dict[str, Any]:
     if user_input.get(CONF_ESPHOME_DEVICE):
         options[CONF_ESPHOME_DEVICE] = user_input[CONF_ESPHOME_DEVICE]
     return options
+
+
+def lacks_coordinates(hass: HomeAssistant, entity_id: str) -> bool:
+    """Tell whether a tracker only says where it is by zone (router, Bluetooth)."""
+    state = hass.states.get(entity_id)
+    if state is None or state.state in (STATE_UNAVAILABLE, STATE_UNKNOWN):
+        return False  # cannot tell now
+    return state.attributes.get("latitude") is None
 
 
 class TeslaDashboardConfigFlow(ConfigFlow, domain=DOMAIN):
@@ -228,8 +241,15 @@ class TeslaDashboardConfigFlow(ConfigFlow, domain=DOMAIN):
             if chosen.unique_id in taken:
                 errors[CONF_SOURCE] = "already_configured"
             else:
+                # A position tracker that is the new source's own one needs no option.
+                options = dict(entry.options)
+                if er.async_resolve_entity_id(
+                    er.async_get(self.hass), options.get(CONF_LOCATION, "")
+                ) == chosen.roles.get("location"):
+                    options.pop(CONF_LOCATION, None)
                 return self.async_update_reload_and_abort(
                     entry,
+                    options=options,
                     unique_id=chosen.unique_id,
                     data_updates={
                         CONF_SOURCE: chosen.source,
@@ -274,20 +294,47 @@ class TeslaDashboardOptionsFlow(OptionsFlowWithReload):
     async def async_step_init(
         self, user_input: dict[str, Any] | None = None
     ) -> ConfigFlowResult:
-        """Show the appearance form."""
-        if user_input is not None:
-            return self.async_create_entry(data=appearance_options(user_input))
+        """Show the appearance form and the position tracker."""
+        errors: dict[str, str] = {}
+        registry = er.async_get(self.hass)
         options = self.config_entry.options
+        if user_input is not None:
+            tracker = user_input.get(CONF_LOCATION)
+            if tracker and lacks_coordinates(self.hass, tracker):
+                errors[CONF_LOCATION] = "no_coordinates"
+            else:
+                data = appearance_options(user_input)
+                if tracker:
+                    # The registry id follows the entity if it is renamed.
+                    entry = registry.async_get(tracker)
+                    data[CONF_LOCATION] = entry.id if entry else tracker
+                return self.async_create_entry(data=data)
+        current = user_input or {
+            **options,
+            CONF_LOCATION: er.async_resolve_entity_id(
+                registry, options.get(CONF_LOCATION, "")
+            ),
+        }
+        schema = appearance_schema(
+            current.get(CONF_BODY, BODIES[0]),
+            current.get(CONF_COLOR, DEFAULT_COLOR),
+            # "photo" no longer exists: entries that had it get the default.
+            style if (style := current.get(CONF_STYLE)) in STYLES else DEFAULT_STYLE,
+            current.get(CONF_ESPHOME_DEVICE, ""),
+            current.get(CONF_TRACK_DAYS, DEFAULT_TRACK_DAYS),
+        ).extend(
+            {
+                # Empty: the tracker of the integration the car is read from.
+                vol.Optional(
+                    CONF_LOCATION,
+                    description={"suggested_value": current.get(CONF_LOCATION)},
+                ): EntitySelector(EntitySelectorConfig(domain="device_tracker")),
+            }
+        )
+        source = self.config_entry.data[CONF_SOURCE]
         return self.async_show_form(
             step_id="init",
-            data_schema=appearance_schema(
-                options.get(CONF_BODY, BODIES[0]),
-                options.get(CONF_COLOR, DEFAULT_COLOR),
-                # "photo" no longer exists: entries that had it get the default.
-                style
-                if (style := options.get(CONF_STYLE)) in STYLES
-                else DEFAULT_STYLE,
-                options.get(CONF_ESPHOME_DEVICE, ""),
-                options.get(CONF_TRACK_DAYS, DEFAULT_TRACK_DAYS),
-            ),
+            data_schema=schema,
+            errors=errors,
+            description_placeholders={"source": SOURCE_NAMES.get(source, source)},
         )

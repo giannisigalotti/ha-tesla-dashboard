@@ -67,6 +67,16 @@ indicano `source` seguono la nuova fonte. Serve per esempio a passare da Tesla C
 Integration (solo lettura) a Tesla Fleet, Teslemetry o Tessie per avere i comandi. Se
 l'auto è vista da una sola integrazione, aggiungila prima a un'altra.
 
+**Posizione da un altro localizzatore, facoltativo.** Le fonti non sono uguali sulla
+posizione: Tesla Fleet la aggiorna circa ogni 10 minuti mentre guidi, Tesla Custom
+Integration con TeslaMate circa ogni secondo. Nelle opzioni dell'auto (*Posizione da*) si
+può scegliere qualsiasi `device_tracker` con coordinate: vale solo per la mappa e lo storico
+delle posizioni, tutto il resto resta sulla fonte dei dati, anche quando una card indica
+`source`. Vuoto significa il localizzatore della fonte dei dati. Finché quello scelto non ha
+una posizione (rimosso, non disponibile, senza coordinate) si usa quello della fonte dei
+dati. Va bene anche un telefono, ma segue la persona, anche lontano dall'auto. Un
+localizzatore che smette di aggiornarsi tenendo l'ultima posizione non viene riconosciuto.
+
 **ESPHome (Bluetooth), facoltativo.** Se hai un dispositivo
 [esphome-tesla-ble](https://github.com/yoziru/esphome-tesla-ble), indicalo nelle opzioni
 dell'auto (*Dispositivo ESPHome*): compare tra le sorgenti dei comandi della card e delle

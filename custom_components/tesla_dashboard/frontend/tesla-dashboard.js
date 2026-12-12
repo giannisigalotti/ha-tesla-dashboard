@@ -1580,11 +1580,27 @@ export function buttonEntities(vehicle, commands) {
 /**
  * The car as seen from one source integration (the same car can come from
  * Tesla Fleet and from Tesla Custom). ESPHome only has a few roles, so it is
- * only used for commands, never as the source of the data.
+ * only used for commands, never as the source of the data. The position stays
+ * the one chosen for the car.
  */
 export function withSource(vehicle, source) {
   const other = source && source !== "esphome" && (vehicle.sources || []).find((x) => x.source === source);
-  return other ? { ...vehicle, source: other.source, entities: other.entities } : vehicle;
+  if (!other) return vehicle;
+  const location = vehicle.entities && vehicle.entities.location;
+  const entities = location ? { ...other.entities, location } : other.entities;
+  return { ...vehicle, source: other.source, entities };
+}
+
+/**
+ * The tracker to draw: the one of the car, or the fallback while the first has no
+ * coordinates.
+ */
+export function liveTracker(states, entity, fallback) {
+  const located = (id) => {
+    const state = id && states && states[id];
+    return Boolean(state && state.attributes && state.attributes.latitude != null);
+  };
+  return !located(entity) && located(fallback) ? fallback : entity;
 }
 
 export function cardVehicle(vehicle, config) {
@@ -2207,6 +2223,10 @@ export class TeslaDashboardMapCard extends HTMLElement {
   setConfig(config) {
     this._config = { default_zoom: 15, ...config };
     this._entity = config.entity;
+    // Set when the card follows the tracker of a car (not one written by hand).
+    this._chosen = undefined;
+    this._spare = undefined;
+    this._entryId = undefined;
     // Collapsed unless the config says `collapsed: false`.
     this._open = config.collapsed === false;
     this._built = false;
@@ -2219,6 +2239,7 @@ export class TeslaDashboardMapCard extends HTMLElement {
     if (this._map) this._map.hass = hass;
     if (this._fallback) this._fallback.hass = hass;
     if (first && this._config) this._start();
+    else if (this._spare) this._follow();
   }
 
   getCardSize() {
@@ -2250,7 +2271,13 @@ export class TeslaDashboardMapCard extends HTMLElement {
         const v =
           pickVehicle(vehicles, this._config.vehicle) ||
           vehicles.find((x) => x.entities && x.entities.location === this._entity);
-        this._entity = this._entity || (v && v.entities && v.entities.location);
+        const location = v && v.entities && v.entities.location;
+        this._entity = this._entity || location;
+        if (location && this._entity === location) {
+          this._chosen = location;
+          this._spare = v.location_fallback;
+          this._entity = liveTracker(this._hass.states, this._chosen, this._spare);
+        }
         this._name = v && v.name;
         this._entryId = v && v.entry_id;
       } catch (err) {
@@ -2263,6 +2290,14 @@ export class TeslaDashboardMapCard extends HTMLElement {
       return;
     }
     // A collapsed map loads nothing until it is opened.
+    if (this._open) this._load();
+  }
+
+  /** Switch tracker when the chosen one stops or starts giving a position. */
+  _follow() {
+    const entity = liveTracker(this._hass.states, this._chosen, this._spare);
+    if (entity === this._entity) return;
+    this._entity = entity;
     if (this._open) this._load();
   }
 

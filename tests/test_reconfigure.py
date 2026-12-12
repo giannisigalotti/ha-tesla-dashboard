@@ -252,3 +252,33 @@ async def test_source_gone_found_by_vin(hass: HomeAssistant, sources: Sources) -
     )
     assert result["reason"] == "reconfigure_successful"
     assert entry.data == {"source": "teslemetry", "identifier": "VINGONE0000000003"}
+
+
+@pytest.mark.parametrize(
+    ("tracker", "kept"),
+    [(TWIN_TRACKER, False), ("device_tracker.phone", True)],
+)
+async def test_position_option_after_reconfigure(
+    hass: HomeAssistant, twin: dr.DeviceEntry, tracker: str, kept: bool
+) -> None:
+    """The chosen tracker is kept, unless it becomes the one of the new source."""
+    registry = er.async_get(hass)
+    known = registry.async_get(tracker)
+    entry = _custom_entry()
+    hass_options = {**entry.options, "location_entity": known.id if known else tracker}
+    entry = MockConfigEntry(
+        domain=DOMAIN,
+        title=entry.title,
+        unique_id=entry.unique_id,
+        data=dict(entry.data),
+        options=hass_options,
+    )
+    await _setup(hass, entry)
+
+    result = await entry.start_reconfigure_flow(hass)
+    result = await hass.config_entries.flow.async_configure(
+        result["flow_id"], {"source": "tesla_fleet"}
+    )
+    assert result["reason"] == "reconfigure_successful"
+    await hass.async_block_till_done(wait_background_tasks=True)
+    assert ("location_entity" in entry.options) is kept

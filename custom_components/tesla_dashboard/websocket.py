@@ -14,6 +14,7 @@ from .const import (
     CONF_COLOR,
     CONF_ESPHOME_DEVICE,
     CONF_IDENTIFIER,
+    CONF_LOCATION,
     CONF_SOURCE,
     CONF_STYLE,
     CONF_TRACK_DAYS,
@@ -22,7 +23,12 @@ from .const import (
     DOMAIN,
     KEY_LAST_KNOWN,
 )
-from .discovery import async_find_vehicles, async_get_vehicle, async_vehicle_sources
+from .discovery import (
+    async_find_vehicles,
+    async_get_vehicle,
+    async_location_trackers,
+    async_vehicle_sources,
+)
 from .lastknown import LastKnown
 from .track import DEFAULT_LIMIT, TrackStore
 
@@ -52,6 +58,14 @@ def vehicles_payload(hass: HomeAssistant) -> list[dict[str, Any]]:
         sources = async_vehicle_sources(
             hass, vehicle, entry.options.get(CONF_ESPHOME_DEVICE), everything
         )
+        location, fallback = (
+            async_location_trackers(hass, vehicle, entry.options.get(CONF_LOCATION))
+            if vehicle
+            else (None, None)
+        )
+        entities = dict(vehicle.roles) if vehicle else {}
+        if location:
+            entities["location"] = location
         memory: LastKnown | None = hass.data.get(KEY_LAST_KNOWN, {}).get(entry.entry_id)
         payload.append(
             {
@@ -64,7 +78,9 @@ def vehicles_payload(hass: HomeAssistant) -> list[dict[str, Any]]:
                 "track_days": entry.options.get(CONF_TRACK_DAYS, DEFAULT_TRACK_DAYS),
                 "device_id": vehicle.device_id if vehicle else None,
                 "model": vehicle.model if vehicle else None,
-                "entities": vehicle.roles if vehicle else {},
+                "entities": entities,
+                # Position of the source integration, while the chosen one has none.
+                "location_fallback": fallback,
                 # The same car in every source integration (matched by VIN):
                 # the card can take its commands from another one.
                 "sources": sources,
