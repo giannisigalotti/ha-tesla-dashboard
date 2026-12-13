@@ -45,6 +45,7 @@ CHARGE_COMPLETE_AT = "charge_complete_at"
 CHARGE_CABLE = "charge_cable"
 CHARGE_PORT_DOOR = "charge_port_door"
 CHARGE_PORT_LATCH = "charge_port_latch"
+CHARGE_SWITCH = "charge_switch"  # start and stop charging
 LOCK = "lock"
 DOORS = "doors"
 DOOR_FRONT_LEFT = "door_front_left"
@@ -109,6 +110,14 @@ FLEET_ADAPTER: Adapter = {
     CHARGE_CABLE: ("binary_sensor", ("charge_state_conn_charge_cable",)),
     CHARGE_PORT_DOOR: ("cover", ("charge_state_charge_port_door_open",)),
     CHARGE_PORT_LATCH: ("lock", ("charge_state_charge_port_latch",)),
+    CHARGE_SWITCH: (
+        "switch",
+        (
+            "charge_state_charging_state",  # translation key
+            "charge_state_user_charge_enable_request",
+            "charge_state_charge_enable_request",  # Tessie
+        ),
+    ),
     LOCK: ("lock", ("vehicle_state_locked",)),
     DOOR_FRONT_LEFT: ("binary_sensor", ("vehicle_state_df",)),
     DOOR_FRONT_RIGHT: ("binary_sensor", ("vehicle_state_pf",)),
@@ -161,6 +170,7 @@ TESLA_CUSTOM_ADAPTER: Adapter = {
     CHARGE_CABLE: ("binary_sensor", ("charger",)),
     CHARGE_PORT_DOOR: ("cover", ("charger_door",)),
     CHARGE_PORT_LATCH: ("lock", ("charge_port_latch",)),
+    CHARGE_SWITCH: ("switch", ("charger",)),
     LOCK: ("lock", ("doors",)),
     DOORS: ("binary_sensor", ("doors",)),
     WINDOWS: ("cover", ("windows",)),
@@ -206,6 +216,7 @@ ESPHOME_ADAPTER: Adapter = {
     CHARGE_CURRENT: ("number", ("charging_amps",)),
     CHARGE_CABLE: ("binary_sensor", ("charger",)),
     CHARGE_PORT_DOOR: ("binary_sensor", ("charge_flap",)),
+    CHARGE_SWITCH: ("switch", ("charging",)),
     DOORS: ("binary_sensor", ("doors",)),
     ASLEEP: ("binary_sensor", ("asleep",)),
     USER_PRESENT: ("binary_sensor", ("user_present",)),

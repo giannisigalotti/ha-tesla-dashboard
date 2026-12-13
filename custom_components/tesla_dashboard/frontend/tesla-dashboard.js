@@ -203,6 +203,40 @@ export function vehicleState(hass, entities) {
   };
 }
 
+// --- Tyres -----------------------------------------------------------------------
+
+export const TIRES = ["front_left", "front_right", "rear_left", "rear_right"];
+/** Below this (cold tyres are inflated to about 2.9 bar) a tyre is shown as low. */
+export const LOW_TIRE_BAR = 2.6;
+const PER_BAR = { bar: 1, mbar: 1000, psi: 14.5038, kpa: 100, hpa: 1000, pa: 100000, atm: 0.986923 };
+
+/**
+ * The four pressures as the card writes them: in bar where distances are in km,
+ * else in psi. Null when the car reports none.
+ */
+export function tirePressures(hass, entities) {
+  const metric = ((hass.config && hass.config.unit_system) || {}).length !== "mi";
+  const unit = metric ? "bar" : "psi";
+  const digits = metric ? 1 : 0;
+  const tires = TIRES.map((key) => {
+    const state = hass.states[entities[`tire_pressure_${key}`]];
+    const value = state ? parseFloat(state.state) : NaN;
+    const per = state ? PER_BAR[String(state.attributes.unit_of_measurement || "bar").toLowerCase()] : undefined;
+    if (!Number.isFinite(value) || !per) return { key, text: "–", low: false };
+    const bar = value / per;
+    return {
+      key,
+      text: (metric ? bar : bar * PER_BAR.psi).toLocaleString(hass.language || "en", {
+        minimumFractionDigits: digits,
+        maximumFractionDigits: digits,
+      }),
+      // Rounded as written in bar, so "2,6" is never shown as low.
+      low: Math.round(bar * 10) / 10 < LOW_TIRE_BAR,
+    };
+  });
+  return tires.some((x) => x.text !== "–") ? { unit, tires } : null;
+}
+
 // --- Drawn cars ----------------------------------------------------------------
 // Our own drawings, used by the "drawing" style and when Tesla's picture does
 // not load: a three-quarter view (front) and a view from above, for the Model 3
@@ -231,6 +265,14 @@ const seatSpots = (cx) => ({
 });
 const SEAT_ROLES = Object.keys(seatSpots(0));
 
+/** Wheels of the top view, just outside the body: the car's left side is the lower one. */
+const wheelSpots = (cx) => ({
+  tire_front_left: [cx - 90, 172],
+  tire_front_right: [cx + 90, 172],
+  tire_rear_left: [cx - 90, 428],
+  tire_rear_right: [cx + 90, 428],
+});
+
 /** Marks of each view, in the coordinates of its art: [x, y]. */
 const CAR_SPOTS = {
   threeQuarter: {
@@ -238,9 +280,9 @@ const CAR_SPOTS = {
     model_y: { frunk: [250, 198], trunk: [498, 118], port: [510, 150] },
   },
   top: {
-    // The marks of the lids sit on the edge of the car, so their labels do not cover the openings.
-    model_3: { frunk: [236, 150], trunk: [236, 440], port: [80, 468], ...seatSpots(148) },
-    model_y: { frunk: [236, 150], trunk: [236, 440], port: [80, 468], ...seatSpots(138) },
+    // The marks of the lids sit on the centre line: the sides belong to the tyres.
+    model_3: { frunk: [148, 150], trunk: [148, 440], port: [80, 468], ...seatSpots(148), ...wheelSpots(148) },
+    model_y: { frunk: [138, 150], trunk: [138, 440], port: [80, 468], ...seatSpots(138), ...wheelSpots(138) },
   },
 };
 
@@ -518,6 +560,13 @@ const STUDIO_TEXT = {
     defrost: "Sbrinamento",
     vent: "Arieggia",
     toFull: "Al completo tra",
+    startCharge: "Avvia ricarica",
+    tires: "Gomme",
+    tiresTitle: "Pneumatici",
+    tireNames: { front_left: "Ant. sx", front_right: "Ant. dx", rear_left: "Post. sx", rear_right: "Post. dx" },
+    tireLow: "Gomma bassa",
+    tiresLow: "Gomme basse",
+    stopCharge: "Ferma ricarica",
     target: "Temperatura impostata",
   },
   en: {
@@ -540,6 +589,13 @@ const STUDIO_TEXT = {
     defrost: "Defrost",
     vent: "Vent",
     toFull: "Full in",
+    startCharge: "Start charging",
+    tires: "Tyres",
+    tiresTitle: "Tyre pressure",
+    tireNames: { front_left: "Front left", front_right: "Front right", rear_left: "Rear left", rear_right: "Rear right" },
+    tireLow: "Low tyre",
+    tiresLow: "Low tyres",
+    stopCharge: "Stop charging",
     target: "Target temperature",
   },
 };
@@ -637,6 +693,14 @@ export function studioCard(ctx) {
     `<div class="mr press${cls}" data-k="${key}"${act(action)}>${mdi(iconName)}` +
     `<div class="mt"><div>${esc(title)}</div>${sub ? `<small>${esc(sub)}</small>` : ""}</div>${mdi("mdi:chevron-right")}</div>`;
 
+  const tires = tirePressures(hass, E);
+  const lowTires = tires ? tires.tires.filter((x) => x.low) : [];
+  const tireWarning = lowTires.length
+    ? `<div class="tirewarn" data-k="m-tires" data-act="view:controls">${mdi("mdi:car-tire-alert")}<span>` +
+      `${lowTires.length > 1 ? U.tiresLow : U.tireLow}: ` +
+      `${lowTires.map((x) => `${U.tireNames[x.key].toLowerCase()} ${x.text}`).join(" · ")} ${tires.unit}</span></div>`
+    : "";
+
   // Main view -------------------------------------------------------------
   const statusText =
     { asleep: T.asleep, parked: T.parked }[s.status] || (s.status === "charging" ? U.charging : ctx.L[s.status] || T.parked);
@@ -656,7 +720,7 @@ export function studioCard(ctx) {
     `<div class="line">${E.battery_level ? batteryBar("m-bat") : ""}` +
     `<b>${pct == null ? "" : Math.round(pct) + "%"}</b><span>${esc(fmt("battery_range") || "")}</span>` +
     (s.charging ? mdi("mdi:lightning-bolt") : "") +
-    `</div><div class="status">${esc(statusText)}${locked ? "" : lock ? " · " + U.unlocked : ""}${ctx.stale ? ` · <span class="stale">${esc(staleLabel(ctx.stale, hass.language, U.stale))}</span>` : ""}</div></div>` +
+    `</div><div class="status">${esc(statusText)}${locked ? "" : lock ? " · " + U.unlocked : ""}${ctx.stale ? ` · <span class="stale">${esc(staleLabel(ctx.stale, hass.language, U.stale))}</span>` : ""}</div>${tireWarning}</div>` +
     (E.wake
       ? `<div class="wake press${s.status === "asleep" ? " asleep" : ""}${busy("wake")}" data-k="m-wake" title="${esc(T.wake)}"${act(`press:${E.wake}`)}>${mdi("mdi:sleep-off")}</div>`
       : "") +
@@ -688,6 +752,10 @@ export function studioCard(ctx) {
   const slider = (stateObj, role) =>
     `<input type="range" data-number="${E[role]}" min="${stateObj.attributes.min ?? 0}" ` +
     `max="${stateObj.attributes.max ?? 100}" step="${stateObj.attributes.step ?? 1}" value="${parseFloat(stateObj.state) || 0}">`;
+  // Start / stop: the car refuses to start without a cable, so no button then.
+  const chargeSwitch = st("charge_switch");
+  const chargeOn = Boolean(chargeSwitch && chargeSwitch.state === "on");
+  const canCharge = chargeSwitch && (chargeOn || s.charging || s.plugged || !E.charge_cable);
   const facts = [
     s.charging && fmt("charger_power"),
     s.charging && fmt("time_to_full") && `${U.toFull} ${fmt("time_to_full")}`,
@@ -700,6 +768,10 @@ export function studioCard(ctx) {
     `<span>${esc(fmt("battery_range") || "")}</span></div>` +
     (E.battery_level ? batteryBar("c-bat", true) : "") +
     `<div class="facts" data-k="c-facts">${esc(facts.join(" · ") || fmt("charging") || "")}</div>` +
+    (canCharge
+      ? `<div class="wide press${chargeOn ? " stop" : " start"}${busy("charge_switch")}" data-k="c-chargebtn"${act(toggle("charge_switch"))}>` +
+        `${mdi(chargeOn ? "mdi:stop" : "mdi:play")}<span>${chargeOn ? U.stopCharge : U.startCharge}</span></div>`
+      : "") +
     (limit
       ? `<div class="setting" data-k="c-limit"><div class="sh"><span>${T.setLimit}</span><b>${esc(fmt("charge_limit") || "")}</b></div>${slider(limit, "charge_limit")}</div>`
       : "") +
@@ -720,9 +792,29 @@ export function studioCard(ctx) {
   const tile = (key, iconHtml, labelText, action, cls = "") =>
     `<div class="tile press${cls}" data-k="${key}"${act(action)}>${iconHtml}<span>${esc(labelText)}</span></div>`;
   const windowsOpen = Boolean(st("windows") && st("windows").state === "open");
+  const tireValue = (x) => `<b>${x.text}</b>`;
+  const aroundCar = (P) =>
+    tires && ctx.drawn
+      ? tires.tires
+          .map(
+            (x) =>
+              `<div class="tp${x.low ? " low" : ""}${x.key.endsWith("right") ? " above" : ""}" data-k="k-tp-${x.key}" ` +
+              `style="${P.place(P.spots[`tire_${x.key}`])}">${tireValue(x).replace("</b>", ` ${tires.unit}</b>`)}` +
+              `<small>${U.tireNames[x.key]}</small></div>`,
+          )
+          .join("")
+      : "";
+  const tireCell = (x) =>
+    `<div class="tc${x.low ? " low" : ""}${x.key.endsWith("left") ? " l" : ""}">${tireValue(x)}<small>${U.tireNames[x.key]}</small></div>`;
+  const tirePanel =
+    tires && !ctx.drawn && ctx.tiresOpen
+      ? `<div class="tirebox" data-k="k-tires"><h4>${U.tiresTitle} · ${tires.unit}</h4><div class="tg">` +
+        `${tireCell(tires.tires[0])}<div class="wheels"></div>${tireCell(tires.tires[1])}` +
+        `${tireCell(tires.tires[2])}${tireCell(tires.tires[3])}</div></div>`
+      : "";
   const controls =
     header("k-hd", T.controls) +
-    carPicture("k-car", "controls", (P) => pill(P, "k-frunk", "frunk", " left") + pill(P, "k-trunk", "trunk", "") + portSpot(P, "k-port", " bare")) +
+    carPicture("k-car", "controls", (P) => pill(P, "k-frunk", "frunk", " left") + pill(P, "k-trunk", "trunk", "") + portSpot(P, "k-port", " bare") + aroundCar(P)) +
     `<div class="tiles" data-k="k-tiles">` +
     (lock ? tile("k-lock", mdi(locked ? "mdi:lock" : "mdi:lock-open-variant"), locked ? U.unlock : U.lock, toggle("lock"), (locked ? "" : " active") + busy("lock")) : "") +
     (port ? tile("k-portt", mdi("mdi:ev-plug-tesla"), U.port, toggle("charge_port_door"), (portOpen ? " active" : "") + busy("charge_port_door")) : "") +
@@ -731,7 +823,11 @@ export function studioCard(ctx) {
     (E.honk ? tile("k-honk", mdi("mdi:bullhorn-outline"), T.honk, `confirm:${E.honk}`, busy("honk")) : "") +
     (E.keyless_driving ? tile("k-keyless", mdi("mdi:car-key"), T.keyless, `confirm:${E.keyless_driving}`, busy("keyless_driving")) : "") +
     (E.windows ? tile("k-windows", ICONS.vent, T.windows, toggle("windows"), (windowsOpen ? " active" : "") + busy("windows")) : "") +
-    `</div>`;
+    (tires && !ctx.drawn
+      ? tile("k-tiret", mdi("mdi:car-tire-alert"), U.tires, "tires", (ctx.tiresOpen ? " active" : "") + (lowTires.length ? " warn" : ""))
+      : "") +
+    `</div>` +
+    tirePanel;
 
   // Climate view ----------------------------------------------------------
   const unit = (hass.config && hass.config.unit_system && hass.config.unit_system.temperature) || "°C";
@@ -796,6 +892,23 @@ const STUDIO_CSS = `
   .st .line ha-icon { --mdc-icon-size: 18px; color: #30d158; }
   .st .status { color: #9b9ca0; font-size: 14px; margin-top: 4px; }
   .st .status .stale { color: #f5a623; }
+  .st .tirewarn { display: flex; align-items: center; gap: 6px; margin-top: 6px; color: #f5a623; font-size: 13px; font-weight: 600; cursor: pointer; }
+  .st .tirewarn ha-icon { --mdc-icon-size: 17px; flex: none; }
+  .st .car .tp { position: absolute; translate: -50% 0; text-align: center; line-height: 1.2; white-space: nowrap; pointer-events: none; }
+  .st .car .tp.above { translate: -50% -100%; }
+  .st .tp b { display: block; font-size: 13px; font-weight: 600; }
+  .st .tp small { display: block; font-size: 9px; color: #9b9ca0; }
+  .st .tile.warn { color: #f5a623; }
+  .st .tile.warn.active { color: #b46b00; }
+  .st .tirebox { margin-top: 10px; padding: 12px 14px; border-radius: 12px; background: rgba(255,255,255,.06); }
+  .st .tirebox h4 { margin: 0 0 8px; font-size: 12px; font-weight: 600; color: #9b9ca0; }
+  .st .tg { display: grid; grid-template-columns: 1fr 40px 1fr; gap: 8px 12px; align-items: center; }
+  .st .tg .wheels { grid-column: 2; grid-row: 1 / 3; height: 70px; border: 2px solid #5c5e62; border-radius: 16px; position: relative; }
+  .st .tg .wheels::before { content: ""; position: absolute; left: 5px; right: 5px; top: 18px; height: 24px; border: 1px solid #5c5e62; border-radius: 6px; }
+  .st .tc b { display: block; font-size: 16px; }
+  .st .tc small { color: #9b9ca0; font-size: 11px; }
+  .st .tc.l { text-align: right; }
+  .st .low b, .st .low small { color: #f5a623; }
   .st .refresh { position: absolute; top: 4px; right: 0; color: #9b9ca0; padding: 6px; }
   .st .wake { position: absolute; top: 4px; right: 36px; color: #9b9ca0; padding: 6px; }
   .st .wake.asleep { color: #e6e6e6; }
@@ -1048,7 +1161,7 @@ class TeslaDashboardCard extends HTMLElement {
     }
     const ids = Object.values(v.entities);
     const signature =
-      this._hass.language + "|" + this._mode + "|" + (this._view || "main") + "|" +
+      this._hass.language + "|" + this._mode + "|" + (this._view || "main") + "|" + Boolean(this._tiresOpen) + "|" +
       [...this._pending.keys(), ...this._fired].join(",") + "|" + ids.map((id) => {
         const s = this._hass.states[id];
         return s ? s.state + (s.last_updated || "") : "";
@@ -1255,6 +1368,7 @@ class TeslaDashboardCard extends HTMLElement {
       pending: new Set(this._pending.keys()),
       fired: this._fired,
       stale: this._stale,
+      tiresOpen: Boolean(this._tiresOpen),
     };
     const mode = this._mode;
     const carUrl = teslaImage(v.body, v.color);
@@ -1309,6 +1423,10 @@ class TeslaDashboardCard extends HTMLElement {
         this._render();
       }, 600);
       this._view = entityId;
+      this._signature = undefined;
+      this._render();
+    } else if (kind === "tires") {
+      this._tiresOpen = !this._tiresOpen;
       this._signature = undefined;
       this._render();
     } else if (kind === "more") {
@@ -1402,6 +1520,7 @@ export const BUTTON_ROLES = {
   frunk: ["cover", "switch", "button", "script"],
   trunk: ["cover", "switch", "button", "script"],
   charge_port_door: ["cover", "switch", "button", "script"],
+  charge_switch: ["switch"],
   charge_limit: ["number"],
   charge_current: ["number"],
   windows: ["cover", "switch", "button", "script"],
@@ -1470,6 +1589,7 @@ const EDITOR_TEXT = {
       frunk: "Frunk",
       trunk: "Bagagliaio",
       charge_port_door: "Sportello di ricarica",
+      charge_switch: "Avvia e ferma la ricarica",
       charge_limit: "Limite di ricarica",
       charge_current: "Corrente di ricarica",
       windows: "Finestrini",
@@ -1529,6 +1649,7 @@ const EDITOR_TEXT = {
       frunk: "Frunk",
       trunk: "Trunk",
       charge_port_door: "Charge port",
+      charge_switch: "Start and stop charging",
       charge_limit: "Charge limit",
       charge_current: "Charge current",
       windows: "Windows",

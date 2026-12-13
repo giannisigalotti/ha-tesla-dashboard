@@ -113,6 +113,15 @@ vista dall'alto). Opzioni dell'editor grafico:
 | `commands` | Integrazione da cui prendere i comandi, anche l'ESPHome collegato all'auto |
 | `buttons` | Entità di ogni pulsante, modificabile una per una |
 
+Nella vista ricarica c'è il pulsante **Avvia ricarica / Ferma ricarica**, sull'interruttore di
+ricarica dell'integrazione che dà i comandi. Compare quando il cavo è collegato o l'auto sta
+caricando.
+
+**Pressione delle gomme**: nella vista comandi, attorno all'auto vista dall'alto (stile `drawing`)
+oppure con il pulsante *Gomme* (stile `studio`). La vista principale avvisa se una gomma è sotto
+2,6 bar. In bar dove le distanze sono in km, altrimenti in psi. Con Tesla Fleet e Teslemetry i
+quattro sensori di pressione sono disattivati in partenza: vanno abilitati in Home Assistant.
+
 Toccare il disegno apre le informazioni dell'entità; i comandi (serratura, clima,
 frunk, bagagliaio, sportello di ricarica, limite e corrente di ricarica, sedili,
 lampeggio, clacson) usano le entità dell'integrazione scelta.

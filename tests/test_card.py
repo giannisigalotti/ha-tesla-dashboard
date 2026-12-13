@@ -54,3 +54,46 @@ def test_position_rules() -> None:
         "working": "device_tracker.gps",
         "neither": "device_tracker.nowhere",
     }
+
+
+TIRES_SCRIPT = """
+globalThis.HTMLElement = class {};
+const { tirePressures } = await import(process.argv[1]);
+const entities = Object.fromEntries(
+  ["front_left", "front_right", "rear_left", "rear_right"].map((k) => [`tire_pressure_${k}`, `sensor.${k}`]),
+);
+const state = (value, unit) => ({ state: String(value), attributes: { unit_of_measurement: unit } });
+const states = {
+  "sensor.front_left": state(45.6869, "psi"),
+  "sensor.front_right": state(2.56, "bar"),
+  "sensor.rear_left": state(240, "kPa"),
+  "sensor.rear_right": state("unknown", "psi"),
+};
+const hass = (length, data = states) => ({ language: "en", config: { unit_system: { length } }, states: data });
+console.log(JSON.stringify({
+  metric: tirePressures(hass("km"), entities),
+  imperial: tirePressures(hass("mi"), entities).tires.map((t) => t.text),
+  none: tirePressures(hass("km", {}), entities),
+}));
+"""
+
+
+@pytest.mark.skipif(shutil.which("node") is None, reason="Node is not installed")
+def test_tire_pressures() -> None:
+    """Pressures in any unit are written in bar or psi, the low ones marked."""
+    out = subprocess.run(
+        ["node", "--input-type=module", "-e", TIRES_SCRIPT, CARD.as_uri()],
+        capture_output=True,
+        check=True,
+        text=True,
+    )
+    result = json.loads(out.stdout)
+    assert result["metric"]["unit"] == "bar"
+    assert [(t["text"], t["low"]) for t in result["metric"]["tires"]] == [
+        ("3.1", False),
+        ("2.6", False),
+        ("2.4", True),
+        ("\u2013", False),
+    ]
+    assert result["imperial"] == ["46", "37", "35", "\u2013"]
+    assert result["none"] is None

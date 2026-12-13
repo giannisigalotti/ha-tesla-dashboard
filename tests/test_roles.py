@@ -2,6 +2,8 @@
 
 from __future__ import annotations
 
+import pytest
+
 from custom_components.tesla_dashboard import roles
 from custom_components.tesla_dashboard.roles import EntityInfo, resolve_roles
 
@@ -125,7 +127,24 @@ def test_esphome_tesla_ble() -> None:
         roles.CHARGE_CURRENT: "number.ble_amps",
         roles.CHARGE_LIMIT: "number.ble_limit",
         roles.CHARGE_PORT_DOOR: "binary_sensor.ble_flap",
+        roles.CHARGE_SWITCH: "switch.ble_charging",
         roles.REFRESH: "button.ble_refresh",
     }
     # It is not a source of cars.
     assert "esphome" not in roles.SUPPORTED_SOURCES
+
+
+@pytest.mark.parametrize(
+    ("source", "unique_id", "translation_key"),
+    [
+        ("tesla_fleet", "VIN-charge_state_user_charge_enable_request", None),
+        ("teslemetry", "VIN-x", "charge_state_charging_state"),
+        ("tessie", "VIN-charge_state_charge_enable_request", None),
+        ("tesla_custom", "vin_charger", None),
+        ("esphome", "AA:BB/0/switch/Charging", None),
+    ],
+)
+def test_charge_switch(source, unique_id, translation_key) -> None:
+    """Every source has a switch that starts and stops charging."""
+    entity = EntityInfo("switch.car_charge", unique_id, translation_key)
+    assert resolve_roles(source, [entity]) == {"charge_switch": "switch.car_charge"}

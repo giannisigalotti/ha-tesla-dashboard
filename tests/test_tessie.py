@@ -69,6 +69,8 @@ async def test_tessie_car_is_found(
 
     assert state(roles.BATTERY_LEVEL) == "75"
     assert state(roles.CHARGING) == "charging"
+    assert car.roles[roles.CHARGE_SWITCH].startswith("switch.")
+    assert state(roles.CHARGE_SWITCH) == "on"
     assert state(roles.ONLINE) == "on"
     assert state(roles.LOCK) == "locked"
     assert state(roles.FRUNK) == "closed"

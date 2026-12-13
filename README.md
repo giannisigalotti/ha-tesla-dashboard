@@ -95,6 +95,14 @@ it, the one chosen for the car, see *Changing the data source*),
 `commands` (source integration of the commands, ESPHome included; the same car seen by two integrations is
 matched by VIN) and `buttons` (the entity behind every button).
 
+The charge view has a **Start charging / Stop charging** button, on the charge switch of the
+source that gives the commands. It shows when the cable is plugged in or the car is charging.
+
+**Tyre pressures**: around the car seen from above in the controls view (`drawing` style), or
+behind the *Tyres* tile (`studio` style). The main view warns about a tyre below 2.6 bar. In bar
+where distances are in km, else in psi. With Tesla Fleet and Teslemetry the four pressure
+sensors are disabled by default: enable them in Home Assistant.
+
 At the top right of the main view there are two icons: *Refresh data* (the circular arrow)
 and, when the source has a separate wake-up button (Tesla Custom Integration and ESPHome),
 *Wake the car* (the crossed-out Zzz, highlighted while the car is asleep). With
