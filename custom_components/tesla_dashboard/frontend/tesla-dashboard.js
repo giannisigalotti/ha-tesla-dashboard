@@ -636,7 +636,7 @@ export function studioCard(ctx) {
   const st = (role) => (E[role] ? hass.states[E[role]] : undefined);
   const busy = (role) =>
     E[role] && ((ctx.pending && ctx.pending.has(E[role])) || (ctx.fired && ctx.fired.has(E[role]))) ? " pending" : "";
-  const act = (a) => (a ? ` data-act="${a}"` : "");
+  const act = (a) => (a ? ` data-act="${esc(a)}"` : "");
   const toggle = (role) => (E[role] ? `toggle:${E[role]}` : "");
   const mdi = (name) => `<ha-icon icon="${name}"></ha-icon>`;
 
@@ -750,8 +750,8 @@ export function studioCard(ctx) {
   const port = st("charge_port_door");
   const portOpen = Boolean(port && port.state === "open");
   const slider = (stateObj, role) =>
-    `<input type="range" data-number="${E[role]}" min="${stateObj.attributes.min ?? 0}" ` +
-    `max="${stateObj.attributes.max ?? 100}" step="${stateObj.attributes.step ?? 1}" value="${parseFloat(stateObj.state) || 0}">`;
+    `<input type="range" data-number="${esc(E[role])}" min="${esc(stateObj.attributes.min ?? 0)}" ` +
+    `max="${esc(stateObj.attributes.max ?? 100)}" step="${esc(stateObj.attributes.step ?? 1)}" value="${parseFloat(stateObj.state) || 0}">`;
   // Start / stop: the car refuses to start without a cable, so no button then.
   const chargeSwitch = st("charge_switch");
   const chargeOn = Boolean(chargeSwitch && chargeSwitch.state === "on");
@@ -1078,7 +1078,8 @@ class TeslaDashboardCard extends HTMLElement {
       if (now > p.until || (stateObj && String(stateObj.state) === String(p.state))) this._pending.delete(id);
     }
     this._remember();
-    if (this._vehicle === undefined) this._load();
+    // No car yet: the integration may still be starting, so ask again now and then.
+    if (this._vehicle === undefined || (this._vehicle === null && now - (this._loadedAt || 0) > 30000)) this._load();
     else this._render();
   }
 
@@ -1108,6 +1109,7 @@ class TeslaDashboardCard extends HTMLElement {
       this._vehicle = null;
     } finally {
       this._loading = false;
+      this._loadedAt = Date.now();
     }
     this._signature = undefined;
     this._memory = undefined;
@@ -2451,7 +2453,7 @@ export class TeslaDashboardMapCard extends HTMLElement {
     this.shadowRoot.innerHTML = `<style>${MAP_CSS}</style>
       <ha-card>
         <button class="head" id="toggle" aria-expanded="false" title="${this._open ? T.collapse : T.expand}">
-          <span>${title}</span>
+          <span>${esc(title)}</span>
           <ha-icon icon="mdi:chevron-down"></ha-icon>
         </button>
         <div class="body">
