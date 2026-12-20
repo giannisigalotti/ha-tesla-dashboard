@@ -1,6 +1,6 @@
 # Tesla Dashboard
 
-[![hacs_badge](https://img.shields.io/badge/HACS-Custom-41BDF5.svg)](https://hacs.xyz)
+[![hacs_badge](https://img.shields.io/badge/HACS-Default-41BDF5.svg)](https://hacs.xyz)
 [![Validate](https://github.com/giannisigalotti/ha-tesla-dashboard/actions/workflows/validate.yml/badge.svg)](https://github.com/giannisigalotti/ha-tesla-dashboard/actions/workflows/validate.yml)
 [![Tests](https://github.com/giannisigalotti/ha-tesla-dashboard/actions/workflows/tests.yml/badge.svg)](https://github.com/giannisigalotti/ha-tesla-dashboard/actions/workflows/tests.yml)
 
@@ -24,18 +24,20 @@ set up with your car. Home Assistant 2025.11 or later.
 
 ## Installation
 
+The quickest way, on any version, is this button: it opens the repository in
+your Home Assistant.
+
+[![Open your Home Assistant instance and open this repository in the Marketplace.](https://my.home-assistant.io/badges/hacs_repository.svg)](https://my.home-assistant.io/redirect/hacs_repository/?owner=giannisigalotti&repository=ha-tesla-dashboard&category=integration)
+
 **Home Assistant 2026.11 or later: Marketplace** (HACS is now built into Home Assistant)
 
-1. *Settings → Marketplace* and search for **Tesla Dashboard**. Not listed yet? Use
-   *Add from link* and paste `https://github.com/giannisigalotti/ha-tesla-dashboard`. The
-   first time, Home Assistant asks you to connect your GitHub account with a device code.
+1. *Settings → Marketplace* and search for **Tesla Dashboard**.
 2. Open the **Tesla Dashboard** page and select *Install*. An integration is usually
    ready without a restart; if one is needed, *Settings → System → Repairs* tells you.
 
 **Home Assistant 2026.10 or earlier: HACS** (installed separately)
 
-1. In HACS search for **Tesla Dashboard**. Not listed yet? Menu ⋮ → *Custom repositories*
-   → add `https://github.com/giannisigalotti/ha-tesla-dashboard`, category *Integration*.
+1. In HACS search for **Tesla Dashboard**.
 2. Install **Tesla Dashboard** and restart Home Assistant.
 
 **Manual:** copy `custom_components/tesla_dashboard` into your `custom_components`
@@ -177,6 +179,9 @@ Cars are read, not configured: a button only shows when the source integration h
 entity. Drawn models: Model 3 and Model Y. Tesla Custom Integration only reads the car: for
 commands use Tesla Fleet, Teslemetry or Tessie (see *Commands with Tesla Custom
 Integration*).
+
+## More integrations
+Other Home Assistant integrations by the same author are listed on the [GitHub profile](https://github.com/giannisigalotti).
 
 ## License
 

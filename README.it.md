@@ -1,6 +1,6 @@
 # Tesla Dashboard
 
-[![hacs_badge](https://img.shields.io/badge/HACS-Custom-41BDF5.svg)](https://hacs.xyz)
+[![hacs_badge](https://img.shields.io/badge/HACS-Default-41BDF5.svg)](https://hacs.xyz)
 [![Validate](https://github.com/giannisigalotti/ha-tesla-dashboard/actions/workflows/validate.yml/badge.svg)](https://github.com/giannisigalotti/ha-tesla-dashboard/actions/workflows/validate.yml)
 [![Tests](https://github.com/giannisigalotti/ha-tesla-dashboard/actions/workflows/tests.yml/badge.svg)](https://github.com/giannisigalotti/ha-tesla-dashboard/actions/workflows/tests.yml)
 
@@ -29,21 +29,22 @@ Home Assistant 2025.11 o successivo.
 
 ## Installazione
 
+Il modo più rapido, con qualsiasi versione, è questo pulsante: apre il
+repository nel tuo Home Assistant.
+
+[![Apri il repository nel Marketplace del tuo Home Assistant.](https://my.home-assistant.io/badges/hacs_repository.svg)](https://my.home-assistant.io/redirect/hacs_repository/?owner=giannisigalotti&repository=ha-tesla-dashboard&category=integration)
+
 ### Home Assistant 2026.11 o successivo: Marketplace
 
 HACS è ora integrato in Home Assistant e si chiama Marketplace.
 
-1. *Impostazioni → Marketplace* e cerca **Tesla Dashboard**. Non c'è ancora? Usa
-   *Add from link* (la voce può essere tradotta) e incolla
-   `https://github.com/giannisigalotti/ha-tesla-dashboard`. La prima volta Home Assistant
-   chiede di collegare il tuo account GitHub con un codice da inserire su GitHub.
+1. *Impostazioni → Marketplace* e cerca **Tesla Dashboard**.
 2. Apri la pagina **Tesla Dashboard** e scegli *Install*. Di solito un'integrazione è
    pronta senza riavvio; se serve, lo segnala *Impostazioni → Sistema → Riparazioni*.
 
 ### Home Assistant 2026.10 o precedente: HACS (installato a parte)
 
-1. In HACS cerca **Tesla Dashboard**. Non c'è ancora? Menu ⋮ → *Repository personalizzati*
-   → aggiungi `https://github.com/giannisigalotti/ha-tesla-dashboard`, categoria *Integrazione*.
+1. In HACS cerca **Tesla Dashboard**.
 2. Installa **Tesla Dashboard** e riavvia Home Assistant.
 
 ### Manuale
@@ -222,6 +223,9 @@ carica niente finché non la apri. Nella strategy della dashboard e nelle sectio
 - Modelli disegnati: Model 3 e Model Y.
 - Tesla Custom Integration legge soltanto l'auto: per i comandi servono Tesla Fleet,
   Teslemetry o Tessie (vedi *Comandi con Tesla Custom Integration*).
+
+## Altre integrazioni
+Le altre integrazioni per Home Assistant dello stesso autore sono elencate nel [profilo GitHub](https://github.com/giannisigalotti).
 
 ## Licenza
 
