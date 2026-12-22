@@ -176,3 +176,45 @@ def test_button_options() -> None:
         "confirm": "default",
     }
     assert data["editor"]["honk"] == {"confirm": "never", "icon": "mdi:bullhorn"}
+
+
+SOLID_SCRIPT = """
+globalThis.HTMLElement = class {};
+const m = await import(process.argv[1]);
+console.log(JSON.stringify({
+  models: m.MODELS_3D,
+  model3: m.model3d("model_3", {}),
+  modelY: m.model3d("model_y", {}),
+  chosen: m.model3d("model_y", { model_3d: "model3_classic" }),
+  unknown: m.model3d("model_3", { model_3d: "cybertruck" }),
+  interiors: m.INTERIORS_3D,
+}));
+"""
+
+
+@pytest.mark.skipif(shutil.which("node") is None, reason="Node is not installed")
+def test_style_3d() -> None:
+    """Every 3D model has its file and its credit; the body picks the default one."""
+    out = subprocess.run(
+        ["node", "--input-type=module", "-e", SOLID_SCRIPT, CARD.as_uri()],
+        capture_output=True,
+        check=True,
+        text=True,
+    )
+    data = json.loads(out.stdout)
+    assert data["model3"] == "model3_highland"
+    assert data["modelY"] == "modely_classic"
+    assert data["chosen"] == "model3_classic"
+    assert data["unknown"] == "model3_highland"
+    folder = CARD.parent / "3d"
+    bundle = (folder / "tesla-dashboard-3d.js").read_text()
+    licences = (folder / "LICENSES.md").read_text()
+    for model in data["models"]:
+        file = model.replace("_", "-") + ".glb"
+        assert (folder / "models" / file).is_file()
+        assert f'"{file}"' in bundle
+        assert file in licences
+    # The seat colours of the card are those the 3D module knows.
+    assert data["interiors"] == ["black", "white"]
+    assert "black:" in bundle and "white:" in bundle
+    assert '"Ln7Mtl"' in bundle and '"Seats"' in bundle

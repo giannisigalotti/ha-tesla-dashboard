@@ -115,7 +115,7 @@ async def test_options_flow(hass: HomeAssistant, sources: Sources) -> None:
         {
             "body": "model_y",
             "color": "black",
-            "style": "drawing",
+            "style": "3d",
         },
     )
     assert result["type"] is FlowResultType.CREATE_ENTRY
@@ -123,7 +123,7 @@ async def test_options_flow(hass: HomeAssistant, sources: Sources) -> None:
     assert entry.options == {
         "body": "model_y",
         "color": "black",
-        "style": "drawing",
+        "style": "3d",
         "track_days": 365,
     }
     assert entry.state is config_entries.ConfigEntryState.LOADED
@@ -131,7 +131,7 @@ async def test_options_flow(hass: HomeAssistant, sources: Sources) -> None:
     # The form shows the current choice.
     result = await hass.config_entries.options.async_init(entry.entry_id)
     schema = {str(k): k for k in result["data_schema"].schema}
-    assert schema["style"].default() == "drawing"
+    assert schema["style"].default() == "3d"
     result = await hass.config_entries.options.async_configure(
         result["flow_id"],
         {"body": "model_y", "color": "black", "style": "studio", "track_days": 365},
@@ -143,3 +143,18 @@ async def test_options_flow(hass: HomeAssistant, sources: Sources) -> None:
         "style": "studio",
         "track_days": 365,
     }
+
+
+def test_style_choices() -> None:
+    """The drawing is no longer offered, but an entry that has it keeps it."""
+    from custom_components.tesla_dashboard.config_flow import appearance_schema
+
+    def options(style: str) -> list[str]:
+        schema = {
+            str(k): v
+            for k, v in appearance_schema("model_3", "white", style).schema.items()
+        }
+        return schema["style"].config["options"]
+
+    assert options("auto") == ["auto", "studio", "3d"]
+    assert options("drawing") == ["auto", "studio", "3d", "drawing"]

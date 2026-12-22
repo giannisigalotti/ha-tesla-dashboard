@@ -23,6 +23,8 @@ from .const import (
     CONF_TRACK_DAYS,
     DEFAULT_TRACK_DAYS,
     DOMAIN,
+    FRONTEND_3D_FILE,
+    FRONTEND_3D_URL,
     FRONTEND_FILE,
     FRONTEND_URL,
     KEY_LAST_KNOWN,
@@ -45,17 +47,30 @@ async def async_setup(hass: HomeAssistant, config: ConfigType) -> bool:
     integration = await async_get_integration(hass, DOMAIN)
     path = Path(__file__).parent / "frontend" / FRONTEND_FILE
     await hass.http.async_register_static_paths(
-        [StaticPathConfig(FRONTEND_URL, str(path), cache_headers=False)]
+        [
+            StaticPathConfig(FRONTEND_URL, str(path), cache_headers=False),
+            # three.js and the car models: the card asks for them with its version.
+            StaticPathConfig(
+                FRONTEND_3D_URL, str(path.parent / "3d"), cache_headers=True
+            ),
+        ]
     )
-    # The file fingerprint makes browsers load a new card after every update.
-    digest = await hass.async_add_executor_job(_fingerprint, path)
+    # The fingerprint makes browsers load a new card after every update; the card
+    # asks for its 3D module with the same one.
+    digest = await hass.async_add_executor_job(
+        _fingerprint, path, path.parent / "3d" / FRONTEND_3D_FILE
+    )
     add_extra_js_url(hass, f"{FRONTEND_URL}?v={integration.version}-{digest}")
     return True
 
 
-def _fingerprint(path: Path) -> str:
-    """Short hash of a file."""
-    return hashlib.sha256(path.read_bytes()).hexdigest()[:8]
+def _fingerprint(*paths: Path) -> str:
+    """Short hash of some files (those missing are left out)."""
+    sha = hashlib.sha256()
+    for path in paths:
+        if path.is_file():
+            sha.update(path.read_bytes())
+    return sha.hexdigest()[:8]
 
 
 async def async_setup_entry(hass: HomeAssistant, entry: ConfigEntry) -> bool:

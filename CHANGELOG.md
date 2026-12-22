@@ -3,6 +3,23 @@
 All notable changes to Tesla Dashboard. Release notes in Italian and English are on the
 [releases page](https://github.com/giannisigalotti/ha-tesla-dashboard/releases).
 
+## Unreleased
+
+- **3D style**: the car drawn by the browser from a 3D model (Model 3 2024+, Model 3
+  2017–2023, Model Y 2020–2024), in every view: three quarters in the main and charge
+  views, from above (with the seats and the tyres) in controls and climate. An open frunk
+  or trunk turns orange. A car with the cable plugged in has a charging post beside it,
+  with a cable to the port and a light (green while charging). The browser makes each
+  picture once; three.js and the models are loaded only by cards that use this style.
+- **Interior colour** (`interior_3d`): black or white seats in the 3D style.
+- **Interactive 3D** (`interactive_3d`): drag across the car of the main and charge
+  views to walk around it, up and down to see it from higher or lower (the page does not
+  scroll from the car then); it goes back after a few seconds and draws only while it
+  moves.
+- The 3D style replaces the drawing in the menus. The drawing stays as the fallback when
+  3D or Tesla's pictures cannot be shown, and for cards and cars that already use it.
+- 3D models from Garage for Tesla (CC BY 4.0, authors on Sketchfab): see the credits.
+
 ## 0.7.0 - 2026-12-22
 
 - **Buttons of the card**: every button of the car can be hidden, get another icon, name

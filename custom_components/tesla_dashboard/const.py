@@ -6,6 +6,9 @@ DOMAIN = "tesla_dashboard"
 
 FRONTEND_FILE = "tesla-dashboard.js"
 FRONTEND_URL = f"/{DOMAIN}/{FRONTEND_FILE}"
+# The 3D style (three.js and the car models), next to the card.
+FRONTEND_3D_URL = f"/{DOMAIN}/3d"
+FRONTEND_3D_FILE = "tesla-dashboard-3d.js"
 
 CONF_SOURCE = "source"
 CONF_IDENTIFIER = "identifier"
@@ -30,8 +33,11 @@ COLORS = ("white", "black", "silver", "grey", "blue", "red")
 DEFAULT_COLOR = "white"
 
 # How the card draws the car: "auto" is Tesla's configurator picture (drawn
-# when it cannot be loaded), "drawing" always draws it.
-STYLES = ("auto", "studio", "drawing")
+# when it cannot be loaded), "3d" pictures drawn from 3D models (drawn too when
+# the browser cannot do 3D), "drawing" always draws it. The drawing is no longer
+# offered, but entries that chose it keep it.
+STYLES = ("auto", "studio", "3d", "drawing")
+STYLE_CHOICES = ("auto", "studio", "3d")
 DEFAULT_STYLE = "auto"
 
 SOURCE_NAMES = {

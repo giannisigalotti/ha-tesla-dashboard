@@ -19,7 +19,7 @@
           "track_days": "Giorni di storico delle posizioni"
         },
         "data_description": {
-          "style": "Automatico: l'auto del configuratore Tesla, disegnata se l'immagine non si carica.",
+          "style": "Automatico: l'auto del configuratore Tesla, disegnata se l'immagine non si carica. 3D: l'auto disegnata dal browser da un modello 3D.",
           "esphome_device": "Il dispositivo Tesla BLE di questa auto, se ce l'hai: i suoi controlli e dati di ricarica si possono usare dalla card.",
           "track_days": "Per quanti giorni tenere i punti della mappa, diradati (un punto ogni 25 m circa). Oltre il recorder di Home Assistant. 0 spegne lo storico e cancella i punti salvati."
         }
@@ -56,7 +56,7 @@
           "location_entity": "Posizione da (facoltativo)"
         },
         "data_description": {
-          "style": "Automatico: l'auto del configuratore Tesla, disegnata se l'immagine non si carica.",
+          "style": "Automatico: l'auto del configuratore Tesla, disegnata se l'immagine non si carica. 3D: l'auto disegnata dal browser da un modello 3D.",
           "esphome_device": "Il dispositivo Tesla BLE di questa auto, se ce l'hai: i suoi controlli e dati di ricarica si possono usare dalla card.",
           "track_days": "Per quanti giorni tenere i punti della mappa, diradati (un punto ogni 25 m circa). Oltre il recorder di Home Assistant. 0 spegne lo storico e cancella i punti salvati.",
           "location_entity": "Vuoto: il localizzatore di {source}, l'integrazione da cui si legge l'auto. Si può scegliere qualsiasi localizzatore con coordinate, per esempio quello più rapido di Tesla Custom Integration con TeslaMate, o un GPS in auto. Un telefono segue la persona, anche lontano dall'auto. Vale per la mappa e lo storico delle posizioni."
@@ -89,6 +89,7 @@
       "options": {
         "auto": "Automatico",
         "studio": "Studio (configuratore Tesla)",
+        "3d": "3D",
         "drawing": "Disegno"
       }
     }

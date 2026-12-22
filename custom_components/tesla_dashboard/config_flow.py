@@ -46,6 +46,7 @@ from .const import (
     DOMAIN,
     MAX_TRACK_DAYS,
     SOURCE_NAMES,
+    STYLE_CHOICES,
     STYLES,
 )
 from .discovery import Vehicle, async_find_vehicles, async_get_vehicle, async_same_car
@@ -78,7 +79,10 @@ def appearance_schema(
             ),
             vol.Required(CONF_STYLE, default=style): SelectSelector(
                 SelectSelectorConfig(
-                    options=list(STYLES),
+                    options=[
+                        *STYLE_CHOICES,
+                        *([style] if style not in STYLE_CHOICES else []),
+                    ],
                     translation_key=CONF_STYLE,
                     mode=SelectSelectorMode.LIST,
                 )

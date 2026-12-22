@@ -91,10 +91,11 @@ clima o aperture.
 | Stile | Cosa mostra |
 |---|---|
 | Automatico / Studio | L'auto del configuratore Tesla, caricata dal tuo browser al momento (non viene copiata né salvata); se non arriva, il disegno. |
-| Disegno | Auto disegnate da questa integrazione (Model 3 e Model Y, colore a scelta, frunk e bagagliaio che si aprono, cavo di ricarica animato). Nessuna immagine esterna. |
+| 3D | L'auto disegnata dal tuo browser da un modello 3D incluso nell'integrazione (Model 3 2024+, Model 3 2017–2023, Model Y 2020–2024; colore a scelta; frunk e bagagliaio aperti diventano arancioni; col cavo collegato accanto all'auto compaiono la colonnina e il cavo). Il browser fa un'immagine ferma una volta sola e la tiene, quindi poi non consuma nulla. Con l'opzione *3D interattivo* puoi girare attorno all'auto della vista principale e di Ricarica col dito o col mouse (disegna solo mentre la tocchi). Se il browser non sa fare il 3D, compare il disegno. |
+| Disegno | Auto disegnate da questa integrazione (Model 3 e Model Y, colore a scelta, frunk e bagagliaio che si aprono, cavo di ricarica animato). Non è più nei menu: è quello che la card mostra quando gli altri stili non si possono mostrare; card e auto che lo usano già lo tengono. |
 
 Le immagini dello stile Studio provengono dal sito Tesla e restano soggette alle sue
-condizioni: se preferisci non caricarle, usa lo stile Disegno.
+condizioni: se preferisci non caricarle, usa lo stile 3D.
 
 ## La card
 
@@ -109,7 +110,10 @@ vista dall'alto). Opzioni dell'editor grafico:
 | Opzione | Significato |
 |---|---|
 | `vehicle`, `name` | Auto e titolo |
-| `style` | `auto`, `studio` o `drawing` (se manca, vale quello scelto nelle opzioni dell'auto) |
+| `style` | `auto`, `studio`, `3d` o `drawing` (se manca, vale quello scelto nelle opzioni dell'auto) |
+| `model_3d` | Modello 3D: `model3_highland`, `model3_classic` o `modely_classic` (se manca, quello del disegno dell'auto) |
+| `interior_3d` | Colore degli interni nel 3D: `black` (neri) o `white` (bianchi); se manca, quello del modello |
+| `interactive_3d` | `true`: si gira attorno all'auto della vista principale |
 | `view` | `charge`, `controls` o `climate`: la card mostra solo quella vista |
 | `source` | Integrazione da cui leggere i dati, se la stessa auto è vista da più integrazioni (Fleet, Tesla Custom...; riconosciuta dal VIN). Senza, quella scelta per l'auto (vedi *Cambiare la fonte dei dati*) |
 | `commands` | Integrazione da cui prendere i comandi, anche l'ESPHome collegato all'auto |
@@ -160,7 +164,7 @@ Nella vista ricarica c'è il pulsante **Avvia ricarica / Ferma ricarica**, sull'
 ricarica dell'integrazione che dà i comandi. Compare quando il cavo è collegato o l'auto sta
 caricando.
 
-**Pressione delle gomme**: nella vista comandi, attorno all'auto vista dall'alto (stile `drawing`)
+**Pressione delle gomme**: nella vista comandi, attorno all'auto vista dall'alto (stili `3d` e `drawing`)
 oppure con il pulsante *Gomme* (stile `studio`). La vista principale avvisa se una gomma è sotto
 2,6 bar. In bar dove le distanze sono in km, altrimenti in psi. Con Tesla Fleet e Teslemetry i
 quattro sensori di pressione sono disattivati in partenza: vanno abilitati in Home Assistant.
@@ -270,4 +274,18 @@ Le altre integrazioni per Home Assistant dello stesso autore sono elencate nel [
 
 ## Licenza
 
-[MIT](LICENSE)
+[MIT](LICENSE) per il codice. I modelli 3D delle auto hanno la loro licenza (CC BY 4.0) e
+three.js la sua licenza MIT: vedi [Crediti](#crediti).
+
+## Crediti
+
+I modelli 3D delle auto vengono da [Garage for Tesla](https://github.com/diogopires21-alt/garage-for-tesla)
+di Diogo Pires, che li ha preparati per il web. I modelli originali sono su Sketchfab:
+
+- Model 3 (2024+): ["2024 Tesla Model 3"](https://sketchfab.com/3d-models/2024-tesla-model-3-fd22be415215453693d67e33aa7812d0) di **RBLXSupercars**, [CC BY 4.0](https://creativecommons.org/licenses/by/4.0/).
+- Model 3 (2017–2023): ["Tesla M3 model"](https://sketchfab.com/3d-models/tesla-m3-model-3a602469d7874d1397efa67182198705) di **wintrez**, [CC BY 4.0](https://creativecommons.org/licenses/by/4.0/).
+- Model Y (2020–2024): ["Tesla Model Y 2021"](https://sketchfab.com/3d-models/tesla-model-y-2021-c0a86cac582d4b33aba0fb1b1912d970) di **763468712**, [CC BY 4.0](https://creativecommons.org/licenses/by/4.0/).
+- Motore 3D: [three.js](https://threejs.org) (MIT).
+
+Dettagli e modifiche fatte a ciascun modello: [`frontend/3d/LICENSES.md`](custom_components/tesla_dashboard/frontend/3d/LICENSES.md).
+"Tesla", "Model 3" e "Model Y" sono marchi di Tesla, Inc.; questo progetto non è affiliato a Tesla.

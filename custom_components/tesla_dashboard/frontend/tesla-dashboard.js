@@ -13,9 +13,10 @@
  * the WebSocket command `tesla_dashboard/vehicles`. The card only reads them:
  * tapping a part of the car opens the entity dialog of Home Assistant.
  *
- * Two styles: "studio" (Tesla's configurator pictures, loaded on the fly) and
- * "drawing" (our own drawings, coloured with the colour chosen in the
- * integration options).
+ * Styles: "studio" (Tesla's configurator pictures, loaded on the fly), "3d"
+ * (still pictures drawn from 3D models, see frontend/3d) and "drawing" (our own
+ * drawings, coloured with the colour chosen in the integration options; also
+ * used when the other two cannot be shown).
  */
 
 const VERSION = "0.7.0";
@@ -362,7 +363,55 @@ export function drawnCar(body, color, view, state = {}) {
 /** Which drawing each view of the card shows. */
 const DRAWN_VIEWS = { main: "threeQuarter", charger: "threeQuarter", controls: "top", climate: "top" };
 
+// --- 3D style ------------------------------------------------------------------
+// Still pictures drawn in the browser from 3D models (frontend/3d, models by
+// Sketchfab authors under CC BY 4.0: see frontend/3d/LICENSES.md). The 3D module
+// (three.js) is loaded only when a card uses this style; if it cannot run, the
+// card draws the car instead.
+
+export const MODELS_3D = ["model3_highland", "model3_classic", "modely_classic"];
+const MODEL_3D_DEFAULT = { model_3: "model3_highland", model_y: "modely_classic" };
+/** Colours of the seats in the 3D style (option interior_3d); without it, those of the model. */
+export const INTERIORS_3D = ["black", "white"];
+const VIEWS_3D = { main: "side", charger: "side", controls: "top", climate: "top" };
+
+/** Which 3D model a car uses: the card option, or the one of its body. */
+export function model3d(body, config = {}) {
+  return MODELS_3D.includes(config.model_3d) ? config.model_3d : MODEL_3D_DEFAULT[body] || MODEL_3D_DEFAULT.model_3;
+}
+
+/** The colour of the seats a card asks for, if any. */
+const interior3d = (config = {}) => (INTERIORS_3D.includes(config.interior_3d) ? config.interior_3d : undefined);
+
+const BASE_3D = new URL("3d/", import.meta.url).href;
+// The version HA gives the card (with the fingerprint of the card and of the 3D module):
+// a new 3D module gets a new address, so browsers do not keep the old one.
+const BUILD_3D = new URL(import.meta.url).searchParams.get("v") || VERSION;
+let module3d;
+/** The 3D module, loaded once (a promise; it fails where there is no WebGL). */
+function load3d() {
+  if (!module3d) {
+    module3d = import(`${BASE_3D}tesla-dashboard-3d.js?v=${BUILD_3D}`).then((m) => {
+      if (!m.supported()) throw new Error("WebGL not available");
+      return m;
+    });
+  }
+  return module3d;
+}
+/** What the live 3D car shows of the state of the car. */
+const liveState = (s) => ({ frunk: Boolean(s.frunk), trunk: Boolean(s.trunk), plugged: Boolean(s.plugged || s.charging), charging: Boolean(s.charging) });
+/** Pictures made so far: key -> { url, spots }, or { promise } while one is being drawn. */
+const PICTURES_3D = new Map();
+let failed3d = false;
+
 export const DRAWN_CSS = `
+  .r3d { scale: 1 !important; }
+  .r3d-wait { position: absolute; inset: 0; }
+  .car:has(> .r3d-wait) > :not(.r3d-wait) { visibility: hidden; }
+  .live3d { position: absolute; inset: 0; z-index: 1; }
+  .car:has(> .live3d canvas) > img.r3d { visibility: hidden; }
+  .car:has(> .live3d) > .hs { z-index: 2; }
+  .car:has(> .live3d.turned) > :not(.live3d) { opacity: 0; transition: opacity .2s; }
   .car3d { overflow: visible; }
   .car3d .o-f, .car3d .o-t, .car3d .o-p, .car3d .cable { opacity: 0; transition: opacity .7s ease; }
   .car3d .c-f, .car3d .c-t, .car3d .c-p { transition: opacity .7s ease; }
@@ -452,6 +501,8 @@ export function morph(from, to) {
     if (from.nodeValue !== to.nodeValue) from.nodeValue = to.nodeValue;
     return;
   }
+  // A live 3D car: its canvas belongs to the 3D module.
+  if (from.hasAttribute("data-live") && to.hasAttribute("data-live")) return;
   for (const { name, value } of [...to.attributes]) {
     if (from.getAttribute(name) !== value) from.setAttribute(name, value);
   }
@@ -1159,11 +1210,11 @@ class TeslaDashboardCard extends HTMLElement {
       this._count = vehicles.length;
       const picked = pickVehicle(vehicles, this._config.vehicle);
       this._vehicle = picked ? cardVehicle(picked, this._config) : null;
-      // style: "studio" (Tesla's configurator pictures) or "drawing"; "auto"
-      // (the default) is studio. The card config wins over the choice made in
+      // style: "studio" (Tesla's configurator pictures), "3d" or "drawing";
+      // "auto" (the default) is studio. The card config wins over the choice made in
       // the integration options of the car.
       const style = this._config.style || (this._vehicle && this._vehicle.style) || "auto";
-      this._mode = style === "drawing" ? "drawing" : "studio";
+      this._mode = style === "drawing" ? "drawing" : style === "3d" ? "solid" : "studio";
     } catch (err) {
       this._error = String(err && err.message ? err.message : err);
       this._vehicle = null;
@@ -1435,11 +1486,29 @@ class TeslaDashboardCard extends HTMLElement {
     };
     const mode = this._mode;
     const carUrl = teslaImage(v.body, v.color);
-    const drawn = mode === "drawing" || FAILED_PICTURES.has(carUrl);
+    const use3d = mode === "solid" && !failed3d;
+    const drawn = mode === "drawing" || mode === "solid" || FAILED_PICTURES.has(carUrl);
     // Only the view on screen, and the one it is sliding away from, get a car.
     const shown = new Set([ctx.view, this._leaving]);
+    const pct = ([x, y]) => `left:${x}%;top:${y}%`;
     const picture = (name) => {
       if (!shown.has(name)) return null;
+      if (use3d) {
+        const side = VIEWS_3D[name] === "side";
+        const opts = {
+          model: model3d(v.body, this._config), color: v.color, interior: interior3d(this._config), view: VIEWS_3D[name], frunk: Boolean(s.frunk), trunk: Boolean(s.trunk),
+          // The charging post stands beside the car seen from the side only.
+          plugged: side && Boolean(s.plugged || s.charging), charging: side && Boolean(s.charging),
+        };
+        const got = this._picture3d(opts);
+        if (!failed3d) {
+          // The live car turns over the still picture of the main and charge views.
+          const live = (name === "main" || name === "charger") && this._config.interactive_3d ? `<div class="live3d" data-k="${name}-live" data-live></div>` : "";
+          return got && got.url
+            ? { html: `<img class="pic r3d" src="${got.url}" alt="" draggable="false">${live}`, spots: got.spots, place: pct }
+            : { html: `<div class="r3d-wait"></div>`, spots: drawnCar(v.body, v.color, DRAWN_VIEWS[name], s).spots, place: pct };
+        }
+      }
       if (!drawn) {
         return {
           html: `<img class="pic" src="${carUrl}" alt="" draggable="false" style="scale:${CAR_ZOOM}">`,
@@ -1448,7 +1517,7 @@ class TeslaDashboardCard extends HTMLElement {
         };
       }
       const car = drawnCar(v.body, v.color, DRAWN_VIEWS[name], s);
-      return { html: car.html, spots: car.spots, place: ([x, y]) => `left:${x}%;top:${y}%` };
+      return { html: car.html, spots: car.spots, place: pct };
     };
     const html = studioCard({
       ...ctx,
@@ -1463,11 +1532,86 @@ class TeslaDashboardCard extends HTMLElement {
       this.shadowRoot.innerHTML =
         `<style>${CSS}${BASE_CSS}${STUDIO_CSS}${DRAWN_CSS}</style>` +
         `<ha-card class="studio ${mode}" aria-label="${esc(v.name)}">${html}</ha-card>`;
+    } else {
+      const tpl = document.createElement("template");
+      tpl.innerHTML = html;
+      morph(current, tpl.content.firstElementChild);
+    }
+    this._mountLive(v, s);
+  }
+
+  /** The 3D picture of a car (cached); undefined while it is being drawn. */
+  _picture3d(opts) {
+    const key = [opts.model, opts.color, opts.interior, opts.view, opts.frunk, opts.trunk, opts.plugged, opts.charging].join("|");
+    let got = PICTURES_3D.get(key);
+    if (!got) {
+      // One drawing per picture, however many cards wait for it.
+      const promise = load3d()
+        .then((m) => m.render({ ...opts, base: `${BASE_3D}models/`, version: VERSION }))
+        .then((picture) => PICTURES_3D.set(key, picture))
+        .catch((err) => {
+          // No WebGL, or the model did not load: draw the car instead.
+          if (!failed3d) console.warn("Tesla Dashboard: 3D style not available, drawing the car instead.", err);
+          failed3d = true;
+          PICTURES_3D.delete(key);
+        });
+      got = { promise };
+      PICTURES_3D.set(key, got);
+    }
+    if (!got.promise) return got;
+    this._waiting = this._waiting || new Set();
+    if (!this._waiting.has(key)) {
+      this._waiting.add(key);
+      got.promise.finally(() => {
+        this._waiting.delete(key);
+        this._signature = undefined;
+        this._render();
+      });
+    }
+    return undefined;
+  }
+
+  /** The live 3D car of the view on screen (option interactive_3d), mounted once per view. */
+  _mountLive(v, s) {
+    const el = this.shadowRoot.querySelector(".view.active .live3d");
+    const live = this._live;
+    if (live && live.el === el) {
+      if (live.ctl) live.ctl.update(liveState(s));
       return;
     }
-    const tpl = document.createElement("template");
-    tpl.innerHTML = html;
-    morph(current, tpl.content.firstElementChild);
+    if (live) {
+      live.dead = true;
+      if (live.ctl) live.ctl.dispose();
+      this._live = undefined;
+    }
+    if (!el) return;
+    const mine = { el };
+    this._live = mine;
+    load3d()
+      .then((m) =>
+        m.mount(el, {
+          base: `${BASE_3D}models/`, version: VERSION,
+          model: model3d(v.body, this._config),
+          color: v.color,
+          interior: interior3d(this._config),
+          ...liveState(s),
+          // The marks of the car only make sense while it faces the usual way.
+          onMove: (spots) => el.classList.toggle("turned", !spots),
+        }),
+      )
+      .then((ctl) => {
+        if (mine.dead) ctl.dispose();
+        else mine.ctl = ctl;
+      })
+      .catch(() => {});
+  }
+
+  disconnectedCallback() {
+    if (this._live) {
+      this._live.dead = true;
+      if (this._live.ctl) this._live.ctl.dispose();
+      this._live = undefined;
+    }
   }
 
   _act(act, confirmed = false) {
@@ -1806,6 +1950,18 @@ const EDITOR_TEXT = {
     auto: "Automatico (studio)",
     studio: "Studio (immagini del configuratore Tesla)",
     drawing: "Disegno",
+    solid: "3D",
+    model_3d: "Modello 3D",
+    modelAuto: "Automatico (dal disegno dell'auto)",
+    model3_highland: "Model 3 (2024+)",
+    model3_classic: "Model 3 (2017–2023)",
+    modely_classic: "Model Y (2020–2024)",
+    interior_3d: "Colore degli interni",
+    interiorAuto: "Quello del modello",
+    interiorBlack: "Neri",
+    interiorWhite: "Bianchi",
+    interactive_3d: "3D interattivo (l'auto si gira col dito)",
+    interactiveHelp: "Usa la scheda grafica mentre la tocchi: meglio su un dispositivo recente.",
     sameSource: "Stessa sorgente dei dati",
     roles: {
       lock: "Serratura",
@@ -1884,6 +2040,18 @@ const EDITOR_TEXT = {
     auto: "Automatic (studio)",
     studio: "Studio (Tesla configurator pictures)",
     drawing: "Drawing",
+    solid: "3D",
+    model_3d: "3D model",
+    modelAuto: "Automatic (from the car's body)",
+    model3_highland: "Model 3 (2024+)",
+    model3_classic: "Model 3 (2017–2023)",
+    modely_classic: "Model Y (2020–2024)",
+    interior_3d: "Interior colour",
+    interiorAuto: "The model's own",
+    interiorBlack: "Black",
+    interiorWhite: "White",
+    interactive_3d: "Interactive 3D (turn the car with a finger)",
+    interactiveHelp: "Uses the graphics card while you touch it: best on a recent device.",
     sameSource: "Same source as the data",
     roles: {
       lock: "Lock",
@@ -1910,8 +2078,11 @@ const EDITOR_TEXT = {
   },
 };
 
-/** Form field that picks how the car is drawn. */
-function styleField(T, option) {
+/**
+ * Form field that picks how the car is drawn. The drawing is no longer offered
+ * (the 3D style draws it when 3D cannot run), but a card that has it keeps it.
+ */
+function styleField(T, option, current) {
   return {
     name: "style",
     selector: {
@@ -1921,11 +2092,38 @@ function styleField(T, option) {
           option("default", T.asOptions),
           option("auto", T.auto),
           option("studio", T.studio),
-          option("drawing", T.drawing),
+          option("3d", T.solid),
+          ...(current === "drawing" ? [option("drawing", T.drawing)] : []),
         ],
       },
     },
   };
+}
+
+/** Fields of the 3D style: which model, the colour of its seats, and whether it turns. */
+function solidFields(T, option) {
+  return [
+    {
+      name: "model_3d",
+      selector: {
+        select: { mode: "dropdown", options: [option("auto", T.modelAuto), ...MODELS_3D.map((m) => option(m, T[m]))] },
+      },
+    },
+    {
+      name: "interior_3d",
+      selector: {
+        select: { mode: "dropdown", options: [option("auto", T.interiorAuto), option("black", T.interiorBlack), option("white", T.interiorWhite)] },
+      },
+    },
+    { name: "interactive_3d", selector: { boolean: {} } },
+  ];
+}
+
+/** Drop the 3D options a config does not need. */
+function cleanSolid(cfg) {
+  if (cfg.model_3d === "auto" || cfg.style !== "3d") delete cfg.model_3d;
+  if (!INTERIORS_3D.includes(cfg.interior_3d) || cfg.style !== "3d") delete cfg.interior_3d;
+  if (!cfg.interactive_3d || cfg.style !== "3d") delete cfg.interactive_3d;
 }
 
 /** The buttons as the card editor shows them: every role with its entity and options. */
@@ -2016,7 +2214,7 @@ class TeslaDashboardCardEditor extends HTMLElement {
 
   /** Values of the first fields of the form (the ones that are not about the commands). */
   _leadData(cfg) {
-    return { style: cfg.style || "default", view: CARD_VIEWS[cfg.view] || "main" };
+    return { style: cfg.style || "default", view: CARD_VIEWS[cfg.view] || "main", model_3d: cfg.model_3d || "auto", interior_3d: cfg.interior_3d || "auto", interactive_3d: Boolean(cfg.interactive_3d) };
   }
 
   /** The first fields of the form: the car, and what the card shows. */
@@ -2027,7 +2225,8 @@ class TeslaDashboardCardEditor extends HTMLElement {
         selector: { select: { mode: "dropdown", options: (this._vehicles || []).map((x) => option(x.entry_id, x.name)) } },
       },
       { name: "name", selector: { text: {} } },
-      styleField(T, option),
+      styleField(T, option, this._config.style),
+      ...(this._config.style === "3d" ? solidFields(T, option) : []),
       {
         name: "view",
         selector: {
@@ -2152,12 +2351,13 @@ class TeslaDashboardCardEditor extends HTMLElement {
     ];
     this._form.computeLabel = (s) => T.roles[s.name] || T[s.name] || s.name;
     this._form.computeHelper = (s) =>
-      ({ commands: T.buttonsHelp, parts: T.partsHelp, tap_action: T.tapHelp, custom_buttons: T.customHelp })[s.name];
+      ({ commands: T.buttonsHelp, parts: T.partsHelp, tap_action: T.tapHelp, custom_buttons: T.customHelp, interactive_3d: T.interactiveHelp })[s.name];
   }
 
   _changed(value) {
     const cfg = { ...value };
     if (cfg.style === "default") delete cfg.style;
+    cleanSolid(cfg);
     if (cfg.commands === "default") delete cfg.commands;
     if (cfg.source === "default") delete cfg.source;
     if (cfg.view === "main") delete cfg.view;
@@ -2245,6 +2445,9 @@ export function vehicleSections(vehicles, L, config = {}) {
       if (config.commands) extra.commands = config.commands;
       if (config.source) extra.source = config.source;
       if (config.style && config.style !== "default") extra.style = config.style;
+      if (config.model_3d) extra.model_3d = config.model_3d;
+      if (config.interior_3d) extra.interior_3d = config.interior_3d;
+      if (config.interactive_3d) extra.interactive_3d = true;
       if (typeof config.map_collapsed === "boolean") extra.map_collapsed = config.map_collapsed;
       const cards = sectionCards(v, group, L, extra);
       if (!cards.length) continue;
@@ -2319,6 +2522,9 @@ class TeslaViewEditor extends HTMLElement {
       ...cfg,
       vehicles: cfg.vehicles || [],
       style: cfg.style || "default",
+      model_3d: cfg.model_3d || "auto",
+      interior_3d: cfg.interior_3d || "auto",
+      interactive_3d: Boolean(cfg.interactive_3d),
       parts: nested ? DEFAULT_PARTS : cfg.parts || DEFAULT_PARTS,
       columns: String(cfg.columns || "auto"),
       map_collapsed: cfg.map_collapsed !== false,
@@ -2333,7 +2539,8 @@ class TeslaViewEditor extends HTMLElement {
           select: { multiple: true, mode: "list", options: this._vehicles.map((x) => option(x.entry_id, x.name)) },
         },
       },
-      styleField(T, option),
+      styleField(T, option, cfg.style),
+      ...(cfg.style === "3d" ? solidFields(T, option) : []),
       ...(nested
         ? []
         : [
@@ -2390,7 +2597,7 @@ class TeslaViewEditor extends HTMLElement {
     ];
     this._form.computeLabel = (f) => T[f.name] || f.name;
     this._form.computeHelper = (f) =>
-      ({ commands: T.buttonsHelp, parts: T.partsHelp, tap_action: T.tapHelp, custom_buttons: T.customHelp })[f.name];
+      ({ commands: T.buttonsHelp, parts: T.partsHelp, tap_action: T.tapHelp, custom_buttons: T.customHelp, interactive_3d: T.interactiveHelp })[f.name];
     this._nested = nested;
     this._yamlNote = nested ? T.partsYaml : "";
     if (!this._note) {
@@ -2404,6 +2611,7 @@ class TeslaViewEditor extends HTMLElement {
   _changed(value) {
     const cfg = { ...value };
     if (cfg.style === "default") delete cfg.style;
+    cleanSolid(cfg);
     if (cfg.columns === "auto") delete cfg.columns;
     else cfg.columns = Number(cfg.columns);
     if (cfg.map_collapsed === true) delete cfg.map_collapsed; // the default
@@ -2465,6 +2673,9 @@ class TeslaSectionStrategy extends HTMLElement {
     if (cfg.commands) extra.commands = cfg.commands;
     if (cfg.source) extra.source = cfg.source;
     if (cfg.style && cfg.style !== "default") extra.style = cfg.style;
+    if (cfg.model_3d) extra.model_3d = cfg.model_3d;
+    if (cfg.interior_3d) extra.interior_3d = cfg.interior_3d;
+    if (cfg.interactive_3d) extra.interactive_3d = true;
     if (cfg.buttons && Object.keys(cfg.buttons).length) extra.buttons = cfg.buttons;
     if (Array.isArray(cfg.custom_buttons) && cfg.custom_buttons.length) extra.custom_buttons = cfg.custom_buttons;
     if (typeof cfg.map_collapsed === "boolean") extra.map_collapsed = cfg.map_collapsed;
@@ -2475,7 +2686,14 @@ class TeslaSectionStrategy extends HTMLElement {
 /** Editor of that section: the car, what to show and in which order, and where the commands come from. */
 class TeslaSectionEditor extends TeslaDashboardCardEditor {
   _leadData(cfg) {
-    return { parts: cfg.parts || DEFAULT_PARTS, style: cfg.style || "default", map_collapsed: cfg.map_collapsed !== false };
+    return {
+      parts: cfg.parts || DEFAULT_PARTS,
+      style: cfg.style || "default",
+      model_3d: cfg.model_3d || "auto",
+      interior_3d: cfg.interior_3d || "auto",
+      interactive_3d: Boolean(cfg.interactive_3d),
+      map_collapsed: cfg.map_collapsed !== false,
+    };
   }
 
   _leadFields(T, option) {
@@ -2484,7 +2702,8 @@ class TeslaSectionEditor extends TeslaDashboardCardEditor {
         name: "vehicle",
         selector: { select: { mode: "dropdown", options: (this._vehicles || []).map((x) => option(x.entry_id, x.name)) } },
       },
-      styleField(T, option),
+      styleField(T, option, this._config.style),
+      ...(this._config.style === "3d" ? solidFields(T, option) : []),
       {
         name: "parts",
         selector: {
