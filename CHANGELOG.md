@@ -3,7 +3,7 @@
 All notable changes to Tesla Dashboard. Release notes in Italian and English are on the
 [releases page](https://github.com/giannisigalotti/ha-tesla-dashboard/releases).
 
-## Unreleased
+## 0.7.0 - 2026-12-22
 
 - **Buttons of the card**: every button of the car can be hidden, get another icon, name
   or command (`tap_action`), and ask before running. The question shows inside the card.
