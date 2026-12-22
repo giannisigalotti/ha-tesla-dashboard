@@ -19,7 +19,7 @@
  * used when the other two cannot be shown).
  */
 
-const VERSION = "0.7.0";
+const VERSION = "0.8.0";
 
 // --- Texts -------------------------------------------------------------------
 

@@ -3,7 +3,7 @@
 All notable changes to Tesla Dashboard. Release notes in Italian and English are on the
 [releases page](https://github.com/giannisigalotti/ha-tesla-dashboard/releases).
 
-## Unreleased
+## 0.8.0 - 2026-12-22
 
 - **3D style**: the car drawn by the browser from a 3D model (Model 3 2024+, Model 3
   2017–2023, Model Y 2020–2024), in every view: three quarters in the main and charge
