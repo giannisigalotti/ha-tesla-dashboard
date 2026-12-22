@@ -97,3 +97,82 @@ def test_tire_pressures() -> None:
     ]
     assert result["imperial"] == ["46", "37", "35", "\u2013"]
     assert result["none"] is None
+
+
+BUTTONS_SCRIPT = """
+globalThis.HTMLElement = class {};
+const m = await import(process.argv[1]);
+const config = {
+  buttons: {
+    lock: "lock.other",
+    frunk: { hide: true },
+    honk: { confirm: false, icon: "mdi:bullhorn" },
+    trunk: { confirm: true, confirm_text: "Sure?" },
+  },
+  custom_buttons: [
+    { name: "Gate", icon: "mdi:gate" },
+    { name: "Lights", show: ["controls"] },
+    {},
+  ],
+};
+const U = { askUnlock: "unlock", askLock: "lock", askFrunk: "frunk", askGeneric: "generic" };
+const car = { entities: { lock: "lock.car", frunk: "cover.frunk" } };
+console.log(JSON.stringify({
+  plain: m.buttonOption(config, "lock"),
+  object: m.buttonOption(config, "frunk"),
+  none: m.buttonOption(config, "windows"),
+  entities: m.cardVehicle(car, config).entities,
+  unlock: m.needsConfirm("lock", {}, "unlocked"),
+  lockUp: m.needsConfirm("lock", {}, "locked"),
+  frunkOpen: m.needsConfirm("frunk", {}, "open"),
+  frunkButton: m.needsConfirm("frunk", {}, undefined),
+  honkOff: m.needsConfirm("honk", m.buttonOption(config, "honk"), undefined),
+  climate: m.needsConfirm("climate", {}, "heat_cool"),
+  forced: m.needsConfirm("climate", { confirm: true }, "off"),
+  textUnlock: m.confirmText("lock", {}, "unlocked", U),
+  textLock: m.confirmText("lock", {}, "locked", U),
+  textOwn: m.confirmText("trunk", m.buttonOption(config, "trunk"), "open", U),
+  textOther: m.confirmText("climate", {}, "off", U),
+  main: m.customButtons(config, "main").map((b) => b.index),
+  controls: m.customButtons(config, "controls").map((b) => b.index),
+  active: [{ state: "open" }, { state: "closed" }, { state: "on" }, { state: "0" }, undefined].map(m.isActive),
+  editor: m.editorButtons(config, { lock: "lock.car", frunk: "cover.frunk" }),
+}));
+"""
+
+
+@pytest.mark.skipif(shutil.which("node") is None, reason="Node is not installed")
+def test_button_options() -> None:
+    """Buttons can be hidden, changed and confirmed; custom buttons pick their views."""
+    out = subprocess.run(
+        ["node", "--input-type=module", "-e", BUTTONS_SCRIPT, CARD.as_uri()],
+        capture_output=True,
+        check=True,
+        text=True,
+    )
+    data = json.loads(out.stdout)
+    assert data["plain"] == {"entity": "lock.other"}
+    assert data["object"] == {"hide": True}
+    assert data["none"] == {}
+    assert data["entities"] == {"lock": "lock.other", "frunk": "cover.frunk"}
+    assert data["unlock"] is True
+    assert data["lockUp"] is False
+    assert data["frunkOpen"] is True
+    assert data["frunkButton"] is True
+    assert data["honkOff"] is False
+    assert data["climate"] is False
+    assert data["forced"] is True
+    assert data["textUnlock"] == "unlock"
+    assert data["textLock"] == "lock"
+    assert data["textOwn"] == "Sure?"
+    assert data["textOther"] == "generic"
+    assert data["main"] == [0]
+    assert data["controls"] == [0, 1]
+    assert data["active"] == [True, False, True, False, False]
+    assert data["editor"]["lock"] == {"entity": "lock.other", "confirm": "default"}
+    assert data["editor"]["frunk"] == {
+        "hide": True,
+        "entity": "cover.frunk",
+        "confirm": "default",
+    }
+    assert data["editor"]["honk"] == {"confirm": "never", "icon": "mdi:bullhorn"}

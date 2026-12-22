@@ -568,6 +568,20 @@ const STUDIO_TEXT = {
     tiresLow: "Gomme basse",
     stopCharge: "Ferma ricarica",
     target: "Temperatura impostata",
+    cancel: "Annulla",
+    ok: "Conferma",
+    askUnlock: "Sbloccare l'auto?",
+    askLock: "Bloccare l'auto?",
+    askFrunk: "Aprire il frunk?",
+    askFrunkClose: "Chiudere il frunk?",
+    askTrunk: "Aprire il bagagliaio?",
+    askTrunkClose: "Chiudere il bagagliaio?",
+    askWindows: "Aprire i finestrini?",
+    askWindowsClose: "Chiudere i finestrini?",
+    askFlash: "Lampeggiare con i fari?",
+    askHonk: "Suonare il clacson?",
+    askKeyless: "Avviare l'auto senza chiave?",
+    askGeneric: "Confermi il comando?",
   },
   en: {
     charge: "Charging",
@@ -597,6 +611,20 @@ const STUDIO_TEXT = {
     tiresLow: "Low tyres",
     stopCharge: "Stop charging",
     target: "Target temperature",
+    cancel: "Cancel",
+    ok: "Confirm",
+    askUnlock: "Unlock the car?",
+    askLock: "Lock the car?",
+    askFrunk: "Open the frunk?",
+    askFrunkClose: "Close the frunk?",
+    askTrunk: "Open the trunk?",
+    askTrunkClose: "Close the trunk?",
+    askWindows: "Open the windows?",
+    askWindowsClose: "Close the windows?",
+    askFlash: "Flash the lights?",
+    askHonk: "Honk the horn?",
+    askKeyless: "Start the car without the key?",
+    askGeneric: "Confirm the command?",
   },
 };
 
@@ -628,6 +656,8 @@ const ICONS = {
 };
 
 const SEAT_LEVELS = { off: 0, low: 1, medium: 2, high: 3 };
+// Round buttons of the main view, the added ones included.
+const MAX_ROUNDS = 6;
 
 /** HTML of the studio card (four views, one on screen at a time). */
 export function studioCard(ctx) {
@@ -638,7 +668,16 @@ export function studioCard(ctx) {
     E[role] && ((ctx.pending && ctx.pending.has(E[role])) || (ctx.fired && ctx.fired.has(E[role]))) ? " pending" : "";
   const act = (a) => (a ? ` data-act="${esc(a)}"` : "");
   const toggle = (role) => (E[role] ? `toggle:${E[role]}` : "");
-  const mdi = (name) => `<ha-icon icon="${name}"></ha-icon>`;
+  const mdi = (name) => `<ha-icon icon="${esc(name)}"></ha-icon>`;
+  // Card options of the buttons: hidden, icon and name of each, and the added ones.
+  const opt = (role) => buttonOption(ctx.config, role);
+  const hidden = (role) => Boolean(opt(role).hide);
+  const shown = (role) => Boolean(E[role]) && !hidden(role);
+  const icon = (role, fallback) => (opt(role).icon ? mdi(opt(role).icon) : fallback);
+  const label = (role, fallback) => opt(role).name || fallback;
+  const extraIcon = (b) => mdi(b.icon || (b.entity && hass.states[b.entity] && hass.states[b.entity].attributes.icon) || "mdi:gesture-tap-button");
+  const extraName = (b) => b.name || (b.entity && hass.states[b.entity] && hass.states[b.entity].attributes.friendly_name) || "";
+  const extraOn = (b) => (b.entity && isActive(hass.states[b.entity]) ? " active" : "");
 
   const lock = st("lock");
   const locked = Boolean(lock && lock.state === "locked");
@@ -683,9 +722,9 @@ export function studioCard(ctx) {
     portSpot(P, `${prefix}-hs-port`);
 
   /** Round button of the main row. */
-  const round = (key, iconHtml, action, cls = "", label = "") =>
-    `<div class="rb press${cls}" data-k="${key}"${act(action)}><div class="ring">${iconHtml}</div>` +
-    (label ? `<span>${esc(label)}</span>` : "") +
+  const round = (key, iconHtml, action, cls = "", text = "", title = "") =>
+    `<div class="rb press${cls}" data-k="${key}"${title ? ` title="${esc(title)}"` : ""}${act(action)}><div class="ring">${iconHtml}</div>` +
+    (text ? `<span>${esc(text)}</span>` : "") +
     `</div>`;
 
   /** Row of the menu under the buttons. */
@@ -702,6 +741,24 @@ export function studioCard(ctx) {
     : "";
 
   // Main view -------------------------------------------------------------
+  const rounds = [
+    lock && !hidden("lock")
+      ? round("m-lock", icon("lock", mdi(locked ? "mdi:lock" : "mdi:lock-open-variant")), toggle("lock"), (locked ? "" : " active") + busy("lock"), "", label("lock", ""))
+      : "",
+    climate && !hidden("climate")
+      ? round("m-fan", icon("climate", mdi("mdi:fan")), toggle("climate"), (climateOn ? " active fan-on" : "") + busy("climate"), "", label("climate", ""))
+      : "",
+    hidden("charge_port_door")
+      ? ""
+      : round("m-port", icon("charge_port_door", mdi("mdi:ev-plug-tesla")), "view:charger", s.port || s.charging ? " active" : "", "", label("charge_port_door", "")),
+    shown("frunk") ? round("m-frunk", icon("frunk", ICONS.frunk(s.frunk)), toggle("frunk"), (s.frunk ? " active" : "") + busy("frunk"), "", label("frunk", "")) : "",
+  ].filter(Boolean);
+  // The buttons added in the options follow, up to six in the row.
+  for (const b of customButtons(ctx.config, "main")) {
+    if (rounds.length >= MAX_ROUNDS) break;
+    rounds.push(round(`m-x${b.index}`, extraIcon(b), `custom:${b.index}`, extraOn(b), "", extraName(b)));
+  }
+  const mainRounds = rounds.join("");
   const statusText =
     { asleep: T.asleep, parked: T.parked }[s.status] || (s.status === "charging" ? U.charging : ctx.L[s.status] || T.parked);
   const climateSub = climateOn
@@ -721,23 +778,14 @@ export function studioCard(ctx) {
     `<b>${pct == null ? "" : Math.round(pct) + "%"}</b><span>${esc(fmt("battery_range") || "")}</span>` +
     (s.charging ? mdi("mdi:lightning-bolt") : "") +
     `</div><div class="status">${esc(statusText)}${locked ? "" : lock ? " · " + U.unlocked : ""}${ctx.stale ? ` · <span class="stale">${esc(staleLabel(ctx.stale, hass.language, U.stale))}</span>` : ""}</div>${tireWarning}</div>` +
-    (E.wake
-      ? `<div class="wake press${s.status === "asleep" ? " asleep" : ""}${busy("wake")}" data-k="m-wake" title="${esc(T.wake)}"${act(`press:${E.wake}`)}>${mdi("mdi:sleep-off")}</div>`
+    (shown("wake")
+      ? `<div class="wake press${s.status === "asleep" ? " asleep" : ""}${busy("wake")}" data-k="m-wake" title="${esc(label("wake", T.wake))}"${act(`press:${E.wake}`)}>${icon("wake", mdi("mdi:sleep-off"))}</div>`
       : "") +
-    (E.refresh
-      ? `<div class="refresh press${busy("refresh") ? " spinning" : ""}" data-k="m-refresh"${act(`press:${E.refresh}`)}>${mdi("mdi:refresh")}</div>`
+    (shown("refresh")
+      ? `<div class="refresh press${busy("refresh") ? " spinning" : ""}" data-k="m-refresh" title="${esc(label("refresh", T.refresh))}"${act(`press:${E.refresh}`)}>${icon("refresh", mdi("mdi:refresh"))}</div>`
       : "") +
     carPicture("m-car", "main", (P) => openingSpots(P, "m")) +
-    `<div class="rbs" data-k="m-rbs">` +
-    (lock
-      ? round("m-lock", mdi(locked ? "mdi:lock" : "mdi:lock-open-variant"), toggle("lock"), (locked ? "" : " active") + busy("lock"))
-      : "") +
-    (climate
-      ? round("m-fan", mdi("mdi:fan"), toggle("climate"), (climateOn ? " active fan-on" : "") + busy("climate"))
-      : "") +
-    round("m-port", mdi("mdi:ev-plug-tesla"), "view:charger", s.port || s.charging ? " active" : "") +
-    (E.frunk ? round("m-frunk", ICONS.frunk(s.frunk), toggle("frunk"), (s.frunk ? " active" : "") + busy("frunk")) : "") +
-    `</div>` +
+    `<div class="rbs" data-k="m-rbs">${mainRounds}</div>` +
     `<div class="mlist" data-k="m-menu">` +
     menuRow("m-controls", "mdi:car-outline", T.controls, "", "view:controls") +
     menuRow("m-climate", "mdi:fan", T.climate, climateSub, "view:climate", climateOn ? " on" : "") +
@@ -755,7 +803,7 @@ export function studioCard(ctx) {
   // Start / stop: the car refuses to start without a cable, so no button then.
   const chargeSwitch = st("charge_switch");
   const chargeOn = Boolean(chargeSwitch && chargeSwitch.state === "on");
-  const canCharge = chargeSwitch && (chargeOn || s.charging || s.plugged || !E.charge_cable);
+  const canCharge = chargeSwitch && !hidden("charge_switch") && (chargeOn || s.charging || s.plugged || !E.charge_cable);
   const facts = [
     s.charging && fmt("charger_power"),
     s.charging && fmt("time_to_full") && `${U.toFull} ${fmt("time_to_full")}`,
@@ -770,24 +818,24 @@ export function studioCard(ctx) {
     `<div class="facts" data-k="c-facts">${esc(facts.join(" · ") || fmt("charging") || "")}</div>` +
     (canCharge
       ? `<div class="wide press${chargeOn ? " stop" : " start"}${busy("charge_switch")}" data-k="c-chargebtn"${act(toggle("charge_switch"))}>` +
-        `${mdi(chargeOn ? "mdi:stop" : "mdi:play")}<span>${chargeOn ? U.stopCharge : U.startCharge}</span></div>`
+        `${icon("charge_switch", mdi(chargeOn ? "mdi:stop" : "mdi:play"))}<span>${esc(label("charge_switch", chargeOn ? U.stopCharge : U.startCharge))}</span></div>`
       : "") +
-    (limit
+    (limit && !hidden("charge_limit")
       ? `<div class="setting" data-k="c-limit"><div class="sh"><span>${T.setLimit}</span><b>${esc(fmt("charge_limit") || "")}</b></div>${slider(limit, "charge_limit")}</div>`
       : "") +
-    (current
+    (current && !hidden("charge_current")
       ? `<div class="setting" data-k="c-amps"><div class="sh"><span>${T.amps}</span><b>${esc(fmt("charge_current") || "")}</b></div>${slider(current, "charge_current")}</div>`
       : "") +
-    (port
+    (port && !hidden("charge_port_door")
       ? `<div class="wide press${busy("charge_port_door")}" data-k="c-portbtn"${act(toggle("charge_port_door"))}>` +
-        `${mdi("mdi:ev-plug-tesla")}<span>${portOpen ? T.close : T.open} ${U.port.toLowerCase()}</span></div>`
+        `${icon("charge_port_door", mdi("mdi:ev-plug-tesla"))}<span>${portOpen ? T.close : T.open} ${esc(label("charge_port_door", U.port).toLowerCase())}</span></div>`
       : "");
 
   // Controls view ---------------------------------------------------------
   const pill = (P, key, role, cls) =>
-    E[role]
+    shown(role)
       ? `<div class="lidpill press${cls}${busy(role)}" data-k="${key}" style="${P.place(P.spots[role])}"${act(toggle(role))}>` +
-        `<small>${role === "frunk" ? U.frunk : U.trunk}</small>${st(role) && st(role).state === "open" ? T.close : T.open}</div>`
+        `<small>${esc(label(role, role === "frunk" ? U.frunk : U.trunk))}</small>${st(role) && st(role).state === "open" ? T.close : T.open}</div>`
       : "";
   const tile = (key, iconHtml, labelText, action, cls = "") =>
     `<div class="tile press${cls}" data-k="${key}"${act(action)}>${iconHtml}<span>${esc(labelText)}</span></div>`;
@@ -816,16 +864,17 @@ export function studioCard(ctx) {
     header("k-hd", T.controls) +
     carPicture("k-car", "controls", (P) => pill(P, "k-frunk", "frunk", " left") + pill(P, "k-trunk", "trunk", "") + portSpot(P, "k-port", " bare") + aroundCar(P)) +
     `<div class="tiles" data-k="k-tiles">` +
-    (lock ? tile("k-lock", mdi(locked ? "mdi:lock" : "mdi:lock-open-variant"), locked ? U.unlock : U.lock, toggle("lock"), (locked ? "" : " active") + busy("lock")) : "") +
-    (port ? tile("k-portt", mdi("mdi:ev-plug-tesla"), U.port, toggle("charge_port_door"), (portOpen ? " active" : "") + busy("charge_port_door")) : "") +
-    (E.trunk ? tile("k-trunkt", ICONS.trunk(s.trunk), U.trunk, toggle("trunk"), (s.trunk ? " active" : "") + busy("trunk")) : "") +
-    (E.flash_lights ? tile("k-flash", mdi("mdi:car-light-high"), T.flash, `confirm:${E.flash_lights}`, busy("flash_lights")) : "") +
-    (E.honk ? tile("k-honk", mdi("mdi:bullhorn-outline"), T.honk, `confirm:${E.honk}`, busy("honk")) : "") +
-    (E.keyless_driving ? tile("k-keyless", mdi("mdi:car-key"), T.keyless, `confirm:${E.keyless_driving}`, busy("keyless_driving")) : "") +
-    (E.windows ? tile("k-windows", ICONS.vent, T.windows, toggle("windows"), (windowsOpen ? " active" : "") + busy("windows")) : "") +
+    (lock && !hidden("lock") ? tile("k-lock", icon("lock", mdi(locked ? "mdi:lock" : "mdi:lock-open-variant")), label("lock", locked ? U.unlock : U.lock), toggle("lock"), (locked ? "" : " active") + busy("lock")) : "") +
+    (port && !hidden("charge_port_door") ? tile("k-portt", icon("charge_port_door", mdi("mdi:ev-plug-tesla")), label("charge_port_door", U.port), toggle("charge_port_door"), (portOpen ? " active" : "") + busy("charge_port_door")) : "") +
+    (shown("trunk") ? tile("k-trunkt", icon("trunk", ICONS.trunk(s.trunk)), label("trunk", U.trunk), toggle("trunk"), (s.trunk ? " active" : "") + busy("trunk")) : "") +
+    (shown("flash_lights") ? tile("k-flash", icon("flash_lights", mdi("mdi:car-light-high")), label("flash_lights", T.flash), toggle("flash_lights"), busy("flash_lights")) : "") +
+    (shown("honk") ? tile("k-honk", icon("honk", mdi("mdi:bullhorn-outline")), label("honk", T.honk), toggle("honk"), busy("honk")) : "") +
+    (shown("keyless_driving") ? tile("k-keyless", icon("keyless_driving", mdi("mdi:car-key")), label("keyless_driving", T.keyless), toggle("keyless_driving"), busy("keyless_driving")) : "") +
+    (shown("windows") ? tile("k-windows", icon("windows", ICONS.vent), label("windows", T.windows), toggle("windows"), (windowsOpen ? " active" : "") + busy("windows")) : "") +
     (tires && !ctx.drawn
       ? tile("k-tiret", mdi("mdi:car-tire-alert"), U.tires, "tires", (ctx.tiresOpen ? " active" : "") + (lowTires.length ? " warn" : ""))
       : "") +
+    customButtons(ctx.config, "controls").map((b) => tile(`k-x${b.index}`, extraIcon(b), extraName(b), `custom:${b.index}`, extraOn(b))).join("") +
     `</div>` +
     tirePanel;
 
@@ -833,7 +882,7 @@ export function studioCard(ctx) {
   const unit = (hass.config && hass.config.unit_system && hass.config.unit_system.temperature) || "°C";
   const targetTemp = climate ? parseFloat(climate.attributes.temperature) : NaN;
   const seat = (key, role, at = "") => {
-    const seatState = st(role);
+    const seatState = hidden(role) ? undefined : st(role);
     if (!seatState) return `<div class="seat none" data-k="${key}"></div>`;
     const raw = String(seatState.state).toLowerCase();
     const level = SEAT_LEVELS[raw] ?? 0;
@@ -843,19 +892,19 @@ export function studioCard(ctx) {
       `<div class="lv"><i></i><i></i><i></i></div></div>`
     );
   };
-  const hasSeats = SEAT_ROLES.some((r) => E[r]);
+  const hasSeats = SEAT_ROLES.some((r) => shown(r));
   // With our own drawing the seats are controlled on the car seen from above.
   const onCar = Boolean(hasSeats && ctx.drawn);
   const climateView =
     header("t-hd", T.climate) +
     `<div class="temps" data-k="t-temps"><span>${T.inside} <b>${esc(fmt("inside_temperature") || "–")}</b></span>` +
     `<span>${T.outside} <b>${esc(fmt("outside_temperature") || "–")}</b></span></div>` +
-    (climate
+    (climate && !hidden("climate")
       ? `<div class="thermo${climateOn ? " on" : ""}" data-k="t-thermo">` +
         `<div class="step press${busy("climate")}" data-act="temp:-">${mdi("mdi:chevron-left")}</div>` +
         `<div class="tv"><b>${Number.isFinite(targetTemp) ? targetTemp.toFixed(1).replace(/\.0$/, "") : "–"}<small>${unit}</small></b><span>${climateOn ? T.active : U.climateOff}</span></div>` +
         `<div class="step press${busy("climate")}" data-act="temp:+">${mdi("mdi:chevron-right")}</div></div>` +
-        `<div class="power press${climateOn ? " on" : ""}${busy("climate")}" data-k="t-power"${act(toggle("climate"))}>${mdi("mdi:power")}</div>`
+        (hidden("climate") ? "" : `<div class="power press${climateOn ? " on" : ""}${busy("climate")}" data-k="t-power"${act(toggle("climate"))}>${icon("climate", mdi("mdi:power"))}</div>`)
       : "") +
     (onCar ? carPicture("t-car", "climate", (P) => SEAT_ROLES.map((r, i) => seat(`t-s${i + 1}`, r, P.place(P.spots[r]))).join("")) : "") +
     (hasSeats && !onCar
@@ -864,8 +913,8 @@ export function studioCard(ctx) {
         `<div class="srow">${seat("t-s3", "seat_heater_rear_left")}${seat("t-s4", "seat_heater_rear_center")}${seat("t-s5", "seat_heater_rear_right")}</div></div>`
       : "") +
     `<div class="tiles" data-k="t-tiles">` +
-    (E.defrost ? tile("t-defrost", mdi("mdi:car-defrost-front"), U.defrost, toggle("defrost"), (st("defrost") && st("defrost").state === "on" ? " active" : "") + busy("defrost")) : "") +
-    (E.windows ? tile("t-vent", ICONS.vent, U.vent, toggle("windows"), (windowsOpen ? " active" : "") + busy("windows")) : "") +
+    (shown("defrost") ? tile("t-defrost", icon("defrost", mdi("mdi:car-defrost-front")), label("defrost", U.defrost), toggle("defrost"), (st("defrost") && st("defrost").state === "on" ? " active" : "") + busy("defrost")) : "") +
+    (shown("windows") ? tile("t-vent", icon("windows", ICONS.vent), U.vent, toggle("windows"), (windowsOpen ? " active" : "") + busy("windows")) : "") +
     `</div>`;
 
   const views = { main, charger, controls, climate: climateView };
@@ -879,7 +928,18 @@ export function studioCard(ctx) {
 }
 
 const STUDIO_CSS = `
-  ha-card.studio { padding: 0; background: radial-gradient(120% 70% at 50% 30%, #26282c 0, #121314 70%); color: #fff; overflow: hidden; }
+  ha-card.studio { padding: 0; background: radial-gradient(120% 70% at 50% 30%, #26282c 0, #121314 70%); color: #fff; overflow: hidden; position: relative; }
+  .cdlg { position: absolute; inset: 0; z-index: 5; display: flex; align-items: center; justify-content: center; background: rgba(0,0,0,.55); }
+  .cdlg .box { width: min(300px, 80%); background: #1f2125; border-radius: 18px; padding: 22px 20px 14px; text-align: center; color: #fff;
+    box-shadow: 0 10px 40px rgba(0,0,0,.6); }
+  .cdlg .box ha-icon { --mdc-icon-size: 34px; color: #f5a623; display: block; margin: 0 auto 8px; }
+  .cdlg .box b { display: block; font-size: 17px; font-weight: 600; margin-bottom: 6px; }
+  .cdlg .box p { margin: 0 0 18px; color: #a8abb0; font-size: 13.5px; }
+  .cdlg .btns { display: flex; gap: 10px; }
+  .cdlg button { flex: 1; padding: 11px 0; border: 0; border-radius: 12px; background: rgba(255,255,255,.08); color: #fff; font: inherit; font-size: 15px; cursor: pointer; }
+  .cdlg button.go { background: #3e6ae1; font-weight: 600; }
+  .cdlg button:focus { outline: none; }
+  .cdlg button:focus-visible { outline: 2px solid #fff; outline-offset: 2px; }
   .st { font-family: "Gotham SSm", gotham, -apple-system, "Segoe UI", Roboto, Tahoma, sans-serif; padding: 18px 18px 14px; }
   .st .view { padding: inherit; box-sizing: border-box; }
   .st .view.active { padding: 0; }
@@ -1161,7 +1221,7 @@ class TeslaDashboardCard extends HTMLElement {
       this._paint(`<div class="note">${esc(msg).replace(/\*\*(.+?)\*\*/g, "<b>$1</b>")}</div>`, msg);
       return;
     }
-    const ids = Object.values(v.entities);
+    const ids = [...Object.values(v.entities), ...customButtons(this._config, "main").concat(customButtons(this._config, "controls")).map((b) => b.entity).filter(Boolean)];
     const signature =
       this._hass.language + "|" + this._mode + "|" + (this._view || "main") + "|" + Boolean(this._tiresOpen) + "|" +
       [...this._pending.keys(), ...this._fired].join(",") + "|" + ids.map((id) => {
@@ -1371,6 +1431,7 @@ class TeslaDashboardCard extends HTMLElement {
       fired: this._fired,
       stale: this._stale,
       tiresOpen: Boolean(this._tiresOpen),
+      config: this._config,
     };
     const mode = this._mode;
     const carUrl = teslaImage(v.body, v.color);
@@ -1409,13 +1470,32 @@ class TeslaDashboardCard extends HTMLElement {
     morph(current, tpl.content.firstElementChild);
   }
 
-  _act(act) {
+  _act(act, confirmed = false) {
     const [kind, ...rest] = act.split(":");
     const entityId = rest.join(":");
     const hass = this._hass;
     const stateObj = hass.states[entityId];
     const domain = entityId.split(".")[0];
-    const T = CARD_TEXT[(hass.language || "en").startsWith("it") ? "it" : "en"];
+    if (kind === "custom") {
+      this._custom(Number(entityId), confirmed);
+      return;
+    }
+    // A command of the car: the card options may ask first or run another action.
+    const role = ["toggle", "press", "select"].includes(kind) && this._roleOf(entityId);
+    if (role) {
+      const option = buttonOption(this._config, role);
+      const shownState = stateObj && this._pending.has(entityId) ? { ...stateObj, state: this._pending.get(entityId).state } : stateObj;
+      const target = kind === "toggle" && shownState && ["lock", "cover", "climate", "switch"].includes(domain) ? toggleTarget(shownState) : undefined;
+      if (!confirmed && needsConfirm(role, option, target)) {
+        const U = STUDIO_TEXT[(hass.language || "en").startsWith("it") ? "it" : "en"];
+        this._ask(confirmText(role, option, target, U), () => this._act(act, true));
+        return;
+      }
+      if (option.tap_action && option.tap_action.action) {
+        this._runAction(option.tap_action, entityId);
+        return;
+      }
+    }
     if (kind === "view") {
       this._leaving = this._view || "main";
       clearTimeout(this._leavingTimer);
@@ -1446,8 +1526,6 @@ class TeslaDashboardCard extends HTMLElement {
     } else if (kind === "press") {
       // Refresh data / wake: the car answers, so read its data at once.
       this._send(entityId, undefined, "button", "press", {}, (ok) => this._readNow(entityId, !ok));
-    } else if (kind === "confirm") {
-      if (window.confirm(T.confirm)) this._send(entityId, undefined, "button", "press");
     } else if (kind === "select" && stateObj) {
       const options = stateObj.attributes.options || [];
       const next = options.length ? options[(options.indexOf(stateObj.state) + 1) % options.length] : undefined;
@@ -1467,6 +1545,68 @@ class TeslaDashboardCard extends HTMLElement {
       if (services[domain]) this._send(entityId, target, domain, services[domain]);
       else this._moreInfo(entityId);
     }
+  }
+
+  /** The button of the car an entity plays (the first one, when it plays more). */
+  _roleOf(entityId) {
+    const entities = (this._vehicle && this._vehicle.entities) || {};
+    return Object.keys(BUTTON_ROLES).find((role) => entities[role] === entityId);
+  }
+
+  /** A button added in the card options: its action, after the question when it has one. */
+  _custom(index, confirmed) {
+    const b = (Array.isArray(this._config.custom_buttons) ? this._config.custom_buttons : [])[index];
+    if (!b) return;
+    if (!confirmed && b.confirm === true) {
+      const U = STUDIO_TEXT[(this._hass.language || "en").startsWith("it") ? "it" : "en"];
+      this._ask(b.confirm_text || U.askGeneric, () => this._custom(index, true), b.name);
+      return;
+    }
+    const action = b.tap_action && b.tap_action.action ? b.tap_action : b.entity ? { action: "toggle" } : null;
+    if (action) this._runAction(action, b.entity);
+  }
+
+  /** Run a Home Assistant action (the tap_action of the card options) through the frontend. */
+  _runAction(action, entityId) {
+    const tap = { ...action };
+    delete tap.confirmation; // the card has already asked
+    this.dispatchEvent(
+      new CustomEvent("hass-action", {
+        detail: { config: { entity: entityId, tap_action: tap }, action: "tap" },
+        bubbles: true,
+        composed: true,
+      }),
+    );
+  }
+
+  /** Ask inside the card before a command; nothing runs until "Confirm". */
+  _ask(question, onYes, subtitle) {
+    const card = this.shadowRoot && this.shadowRoot.querySelector("ha-card");
+    if (!card) return;
+    const old = card.querySelector(".cdlg");
+    if (old) old.remove();
+    const U = STUDIO_TEXT[(this._hass.language || "en").startsWith("it") ? "it" : "en"];
+    const sub = subtitle || this._config.name || (this._vehicle && this._vehicle.name) || "";
+    card.insertAdjacentHTML(
+      "beforeend",
+      `<div class="cdlg" role="alertdialog" aria-modal="true" aria-label="${esc(question)}"><div class="box">` +
+        `<ha-icon icon="mdi:alert-outline"></ha-icon><b>${esc(question)}</b>${sub ? `<p>${esc(sub)}</p>` : ""}` +
+        `<div class="btns"><button type="button" class="no">${esc(U.cancel)}</button>` +
+        `<button type="button" class="go">${esc(U.ok)}</button></div></div></div>`,
+    );
+    const dialog = card.lastElementChild;
+    dialog.addEventListener("click", (ev) => {
+      ev.stopPropagation();
+      const yes = ev.target.closest && ev.target.closest(".go");
+      if (yes || (ev.target.closest && ev.target.closest(".no")) || ev.target === dialog) {
+        dialog.remove();
+        if (yes) onYes();
+      }
+    });
+    dialog.addEventListener("keydown", (ev) => {
+      if (ev.key === "Escape") dialog.remove();
+    });
+    dialog.querySelector(".go").focus();
   }
 
   _moreInfo(entityId) {
@@ -1539,6 +1679,70 @@ export const BUTTON_ROLES = {
   seat_heater_rear_right: ["select"],
 };
 
+/**
+ * The card options of one button of the car: `buttons.<role>` is an entity id
+ * (the old form) or { entity, hide, icon, name, confirm, confirm_text, tap_action }.
+ */
+export function buttonOption(config, role) {
+  const raw = config && config.buttons && config.buttons[role];
+  if (!raw) return {};
+  return typeof raw === "string" ? { entity: raw } : raw;
+}
+
+// Commands that ask before running unless the card says `confirm: false`,
+// and for which target state ("unlocked", "open"...; none for a plain button).
+const RISKY = {
+  lock: (target) => target === "unlocked",
+  frunk: (target) => target !== "closed",
+  trunk: (target) => target !== "closed",
+  windows: (target) => target !== "closed",
+  flash_lights: () => true,
+  honk: () => true,
+  keyless_driving: () => true,
+};
+
+/** Whether a command of the car asks first: the card option wins over the default. */
+export function needsConfirm(role, option, target) {
+  if (option && typeof option.confirm === "boolean") return option.confirm;
+  const rule = RISKY[role];
+  return Boolean(rule && rule(target));
+}
+
+/** The question of the confirmation of a command of the car. */
+export function confirmText(role, option, target, U) {
+  if (option && option.confirm_text) return option.confirm_text;
+  const opening = target !== "closed" && target !== "locked";
+  const asks = {
+    lock: opening ? U.askUnlock : U.askLock,
+    frunk: opening ? U.askFrunk : U.askFrunkClose,
+    trunk: opening ? U.askTrunk : U.askTrunkClose,
+    windows: opening ? U.askWindows : U.askWindowsClose,
+    flash_lights: U.askFlash,
+    honk: U.askHonk,
+    keyless_driving: U.askKeyless,
+  };
+  return asks[role] || U.askGeneric;
+}
+
+/** The buttons added in the card options that go in a view ("main" or "controls"). */
+export function customButtons(config, where) {
+  const list = config && Array.isArray(config.custom_buttons) ? config.custom_buttons : [];
+  return list
+    .map((b, index) => ({ ...(b || {}), index }))
+    .filter((b) => (b.name || b.icon || b.entity || b.tap_action) && (!b.show || [].concat(b.show).includes(where)));
+}
+
+// States that show a button of the card options as off.
+const OFF_STATES = new Set(["off", "closed", "locked", "unavailable", "unknown", "idle", "standby", "not_home", "paused", "docked", ""]);
+
+/** Whether the entity of a button of the card options is on (open, unlocked, at home...). */
+export function isActive(stateObj) {
+  if (!stateObj) return false;
+  const state = String(stateObj.state);
+  if (OFF_STATES.has(state)) return false;
+  return Number.isNaN(Number(state)) ? true : Number(state) !== 0;
+}
+
 const SOURCE_NAMES = {
   tesla_fleet: "Tesla Fleet",
   teslemetry: "Teslemetry",
@@ -1576,8 +1780,26 @@ const EDITOR_TEXT = {
     climate: "Solo clima",
     source: "Dati da",
     commands: "Comandi da",
-    buttons: "Pulsanti",
+    buttons: "Pulsanti dell'auto",
     buttonsHelp: "Ogni pulsante usa l'entità della sorgente scelta; puoi cambiarla qui.",
+    hidden: "nascosto",
+    hide: "Nascondi",
+    entity: "Entità",
+    icon: "Icona",
+    confirm: "Conferma",
+    confirmDefault: "Predefinita",
+    confirmAlways: "Sempre",
+    confirmNever: "Mai",
+    confirm_text: "Testo della conferma",
+    tap_action: "Azione al tocco",
+    tapHelp: "Vuota: il comando normale del pulsante.",
+    custom_buttons: "Pulsanti personalizzati",
+    customHelp: "Compaiono nella vista principale (al massimo sei tondi in tutto) e in Comandi.",
+    stateEntity: "Entità per lo stato (facoltativa)",
+    show: "Dove",
+    showMain: "Vista principale",
+    showControls: "Comandi",
+    askFirst: "Chiedi conferma",
     asOptions: "Come nelle opzioni dell'auto",
     asCar: "Come impostata per l'auto",
     asEachCar: "Come impostata per ogni auto",
@@ -1636,8 +1858,26 @@ const EDITOR_TEXT = {
     climate: "Climate only",
     source: "Data from",
     commands: "Commands from",
-    buttons: "Buttons",
+    buttons: "Buttons of the car",
     buttonsHelp: "Every button uses the entity of the chosen source; change it here.",
+    hidden: "hidden",
+    hide: "Hide",
+    entity: "Entity",
+    icon: "Icon",
+    confirm: "Confirmation",
+    confirmDefault: "Default",
+    confirmAlways: "Always",
+    confirmNever: "Never",
+    confirm_text: "Confirmation text",
+    tap_action: "Tap action",
+    tapHelp: "Empty: the normal command of the button.",
+    custom_buttons: "Custom buttons",
+    customHelp: "They show in the main view (at most six round buttons in all) and in Controls.",
+    stateEntity: "Entity for the state (optional)",
+    show: "Where",
+    showMain: "Main view",
+    showControls: "Controls",
+    askFirst: "Ask for confirmation",
     asOptions: "As in the car options",
     asCar: "As set for the car",
     asEachCar: "As set for each car",
@@ -1688,6 +1928,19 @@ function styleField(T, option) {
   };
 }
 
+/** The buttons as the card editor shows them: every role with its entity and options. */
+export function editorButtons(config, defaults) {
+  const out = {};
+  for (const role of Object.keys(BUTTON_ROLES)) {
+    const o = buttonOption(config, role);
+    const item = { ...o, entity: o.entity || defaults[role] };
+    item.confirm = o.confirm === true ? "always" : o.confirm === false ? "never" : "default";
+    for (const k of Object.keys(item)) if (item[k] === undefined) delete item[k];
+    out[role] = item;
+  }
+  return out;
+}
+
 /** The entity of every button: from the commands source, else the data source. */
 export function buttonEntities(vehicle, commands) {
   const other = commands && (vehicle.sources || []).find((s) => s.source === commands);
@@ -1730,7 +1983,8 @@ export function cardVehicle(vehicle, config) {
   const cfg = config || {};
   vehicle = withSource(vehicle, cfg.source);
   const entities = { ...vehicle.entities, ...buttonEntities(vehicle, cfg.commands) };
-  for (const [role, id] of Object.entries(cfg.buttons || {})) {
+  for (const role of Object.keys(cfg.buttons || {})) {
+    const id = buttonOption(cfg, role).entity;
     if (BUTTON_ROLES[role] && id) entities[role] = id;
   }
   return { ...vehicle, entities };
@@ -1808,7 +2062,8 @@ class TeslaDashboardCardEditor extends HTMLElement {
       ...this._leadData(cfg),
       source: cfg.source || "default",
       commands: cfg.commands || "default",
-      buttons: { ...defaults, ...(cfg.buttons || {}) },
+      buttons: editorButtons(cfg, defaults),
+      custom_buttons: Array.isArray(cfg.custom_buttons) ? cfg.custom_buttons : [],
     };
     this._form.schema = [
       ...this._leadFields(T, option),
@@ -1847,16 +2102,57 @@ class TeslaDashboardCardEditor extends HTMLElement {
               type: "expandable",
               name: "buttons",
               title: T.buttons,
+              icon: "mdi:gesture-tap",
               schema: Object.entries(BUTTON_ROLES).map(([role, domains]) => ({
+                type: "expandable",
                 name: role,
-                selector: { entity: { filter: { domain: domains } } },
+                title: T.roles[role] + (buttonOption(cfg, role).hide ? ` · ${T.hidden}` : ""),
+                schema: [
+                  { name: "hide", selector: { boolean: {} } },
+                  { name: "entity", selector: { entity: { filter: { domain: domains } } } },
+                  { name: "icon", selector: { icon: {} } },
+                  { name: "name", selector: { text: {} } },
+                  {
+                    name: "confirm",
+                    selector: {
+                      select: {
+                        mode: "list",
+                        options: [option("default", T.confirmDefault), option("always", T.confirmAlways), option("never", T.confirmNever)],
+                      },
+                    },
+                  },
+                  { name: "confirm_text", selector: { text: {} } },
+                  { name: "tap_action", selector: { ui_action: {} } },
+                ],
               })),
             },
           ]
         : []),
+      {
+        name: "custom_buttons",
+        selector: {
+          object: {
+            multiple: true,
+            label_field: "name",
+            fields: {
+              name: { label: T.name, required: true, selector: { text: {} } },
+              icon: { label: T.icon, selector: { icon: {} } },
+              tap_action: { label: T.tap_action, selector: { ui_action: {} } },
+              entity: { label: T.stateEntity, selector: { entity: {} } },
+              show: {
+                label: T.show,
+                selector: { select: { multiple: true, options: [option("main", T.showMain), option("controls", T.showControls)] } },
+              },
+              confirm: { label: T.askFirst, selector: { boolean: {} } },
+              confirm_text: { label: T.confirm_text, selector: { text: {} } },
+            },
+          },
+        },
+      },
     ];
     this._form.computeLabel = (s) => T.roles[s.name] || T[s.name] || s.name;
-    this._form.computeHelper = (s) => (s.name === "commands" ? T.buttonsHelp : s.name === "parts" ? T.partsHelp : undefined);
+    this._form.computeHelper = (s) =>
+      ({ commands: T.buttonsHelp, parts: T.partsHelp, tap_action: T.tapHelp, custom_buttons: T.customHelp })[s.name];
   }
 
   _changed(value) {
@@ -1868,16 +2164,34 @@ class TeslaDashboardCardEditor extends HTMLElement {
     if (cfg.map_collapsed === true) delete cfg.map_collapsed; // the default
     const v = this._vehicle(cfg);
     const sameCar = cfg.vehicle === this._config.vehicle;
-    // Keep only the buttons that differ from the source defaults.
+    // Keep only what differs from the defaults: an entity alone stays a plain entity id.
     const before = v ? buttonEntities(v, this._config.commands) : {};
     const defaults = v ? buttonEntities(v, cfg.commands) : {};
     const overrides = {};
-    for (const [role, id] of Object.entries((sameCar && cfg.buttons) || {})) {
-      const chosen = id && id !== before[role] ? id : (this._config.buttons || {})[role];
-      if (chosen && chosen !== defaults[role]) overrides[role] = chosen;
+    for (const role of Object.keys(BUTTON_ROLES)) {
+      const shown = (sameCar && cfg.buttons && cfg.buttons[role]) || {};
+      const old = sameCar ? buttonOption(this._config, role) : {};
+      const entity = shown.entity && shown.entity !== before[role] ? shown.entity : old.entity;
+      const item = {};
+      if (entity && entity !== defaults[role]) item.entity = entity;
+      if (shown.hide) item.hide = true;
+      if (shown.icon) item.icon = shown.icon;
+      if (shown.name) item.name = shown.name;
+      if (shown.confirm === "always") item.confirm = true;
+      if (shown.confirm === "never") item.confirm = false;
+      if (shown.confirm_text) item.confirm_text = shown.confirm_text;
+      if (shown.tap_action && shown.tap_action.action) item.tap_action = shown.tap_action;
+      const keys = Object.keys(item);
+      if (keys.length === 1 && item.entity) overrides[role] = item.entity;
+      else if (keys.length) overrides[role] = item;
     }
     if (Object.keys(overrides).length) cfg.buttons = overrides;
     else delete cfg.buttons;
+    const extra = (Array.isArray(cfg.custom_buttons) ? cfg.custom_buttons : [])
+      .map((b) => Object.fromEntries(Object.entries(b || {}).filter(([, x]) => x !== "" && x != null && !(Array.isArray(x) && !x.length))))
+      .filter((b) => Object.keys(b).length);
+    if (extra.length) cfg.custom_buttons = extra;
+    else delete cfg.custom_buttons;
     for (const k of Object.keys(cfg)) if (cfg[k] === "" || cfg[k] == null) delete cfg[k];
     this._config = cfg;
     this._update();
@@ -2075,7 +2389,8 @@ class TeslaViewEditor extends HTMLElement {
       },
     ];
     this._form.computeLabel = (f) => T[f.name] || f.name;
-    this._form.computeHelper = (f) => (f.name === "commands" ? T.buttonsHelp : f.name === "parts" ? T.partsHelp : undefined);
+    this._form.computeHelper = (f) =>
+      ({ commands: T.buttonsHelp, parts: T.partsHelp, tap_action: T.tapHelp, custom_buttons: T.customHelp })[f.name];
     this._nested = nested;
     this._yamlNote = nested ? T.partsYaml : "";
     if (!this._note) {
@@ -2151,6 +2466,7 @@ class TeslaSectionStrategy extends HTMLElement {
     if (cfg.source) extra.source = cfg.source;
     if (cfg.style && cfg.style !== "default") extra.style = cfg.style;
     if (cfg.buttons && Object.keys(cfg.buttons).length) extra.buttons = cfg.buttons;
+    if (Array.isArray(cfg.custom_buttons) && cfg.custom_buttons.length) extra.custom_buttons = cfg.custom_buttons;
     if (typeof cfg.map_collapsed === "boolean") extra.map_collapsed = cfg.map_collapsed;
     return { type: "grid", cards: sectionCards(v, parts, L, extra) };
   }

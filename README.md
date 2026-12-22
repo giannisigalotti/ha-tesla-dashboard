@@ -95,7 +95,48 @@ above). Options of the visual editor: `vehicle`, `name`, `style` (`auto`, `studi
 `source` (the integration the data is read from when several see the same car; without
 it, the one chosen for the car, see *Changing the data source*),
 `commands` (source integration of the commands, ESPHome included; the same car seen by two integrations is
-matched by VIN) and `buttons` (the entity behind every button).
+matched by VIN), `buttons` (the buttons of the car, one by one) and `custom_buttons`
+(buttons of your own).
+
+### Buttons
+
+Every button of the car can be hidden, get another icon, name or command, and ask before
+running. Unlocking, opening the frunk, the trunk or the windows, flashing the lights, honking
+and keyless driving ask by default; `confirm: false` turns that off. The question shows inside
+the card. `custom_buttons` adds buttons of your own: in the main view (at most six round
+buttons in all) and in the controls view, with any Home Assistant action. Everything can be
+set in the visual editor.
+
+```yaml
+buttons:
+  lock: lock.other_lock          # only another entity, as before
+  frunk:
+    hide: true                   # gone from every view
+  honk:
+    icon: mdi:bullhorn
+    name: Horn
+    confirm: false               # no question
+  trunk:
+    confirm_text: Open the trunk now?
+  charge_port_door:
+    tap_action:                  # instead of the command of the button
+      action: perform-action
+      perform_action: script.open_charge_port
+custom_buttons:
+  - name: Gate
+    icon: mdi:gate
+    entity: cover.gate           # optional: shown on while it is open
+    show: [main, controls]       # default: both
+    confirm: true
+    confirm_text: Open the gate?
+    tap_action:
+      action: perform-action
+      perform_action: cover.open_cover
+      target:
+        entity_id: cover.gate
+```
+
+Without `tap_action` a custom button toggles its `entity`.
 
 The charge view has a **Start charging / Stop charging** button, on the charge switch of the
 source that gives the commands. It shows when the cable is plugged in or the car is charging.

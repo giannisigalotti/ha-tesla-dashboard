@@ -113,7 +113,48 @@ vista dall'alto). Opzioni dell'editor grafico:
 | `view` | `charge`, `controls` o `climate`: la card mostra solo quella vista |
 | `source` | Integrazione da cui leggere i dati, se la stessa auto è vista da più integrazioni (Fleet, Tesla Custom...; riconosciuta dal VIN). Senza, quella scelta per l'auto (vedi *Cambiare la fonte dei dati*) |
 | `commands` | Integrazione da cui prendere i comandi, anche l'ESPHome collegato all'auto |
-| `buttons` | Entità di ogni pulsante, modificabile una per una |
+| `buttons` | I pulsanti dell'auto, uno per uno (vedi *Pulsanti*) |
+| `custom_buttons` | Pulsanti tuoi (vedi *Pulsanti*) |
+
+### Pulsanti
+
+Ogni pulsante dell'auto si può nascondere, cambiare di icona, nome o comando, e può chiedere
+conferma prima di partire. Sblocco, apertura di frunk, bagagliaio e finestrini, lampeggio,
+clacson e avvio senza chiave chiedono conferma di default; `confirm: false` la toglie. La
+domanda compare dentro la card. Con `custom_buttons` si aggiungono pulsanti tuoi: nella vista
+principale (al massimo sei tondi in tutto) e nella vista comandi, con qualsiasi azione di
+Home Assistant. Tutto si imposta anche dall'editor grafico.
+
+```yaml
+buttons:
+  lock: lock.altra_serratura     # solo un'altra entità, come prima
+  frunk:
+    hide: true                   # sparisce da tutte le viste
+  honk:
+    icon: mdi:bullhorn
+    name: Clacson
+    confirm: false               # nessuna domanda
+  trunk:
+    confirm_text: Apro il bagagliaio adesso?
+  charge_port_door:
+    tap_action:                  # al posto del comando del pulsante
+      action: perform-action
+      perform_action: script.apri_sportello
+custom_buttons:
+  - name: Cancello
+    icon: mdi:gate
+    entity: cover.cancello       # facoltativa: acceso quando è aperto
+    show: [main, controls]       # se manca, tutte e due
+    confirm: true
+    confirm_text: Apro il cancello?
+    tap_action:
+      action: perform-action
+      perform_action: cover.open_cover
+      target:
+        entity_id: cover.cancello
+```
+
+Senza `tap_action` un pulsante personalizzato accende e spegne la sua `entity`.
 
 Nella vista ricarica c'è il pulsante **Avvia ricarica / Ferma ricarica**, sull'interruttore di
 ricarica dell'integrazione che dà i comandi. Compare quando il cavo è collegato o l'auto sta
