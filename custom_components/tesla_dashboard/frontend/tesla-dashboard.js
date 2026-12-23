@@ -13,13 +13,13 @@
  * the WebSocket command `tesla_dashboard/vehicles`. The card only reads them:
  * tapping a part of the car opens the entity dialog of Home Assistant.
  *
- * Styles: "studio" (Tesla's configurator pictures, loaded on the fly), "3d"
- * (still pictures drawn from 3D models, see frontend/3d) and "drawing" (our own
+ * Styles: "3d" (the default: still pictures drawn from 3D models, see frontend/3d),
+ * "studio" (Tesla's configurator pictures, loaded on the fly) and "drawing" (our own
  * drawings, coloured with the colour chosen in the integration options; also
  * used when the other two cannot be shown).
  */
 
-const VERSION = "0.8.0";
+const VERSION = "0.8.1";
 
 // --- Texts -------------------------------------------------------------------
 
@@ -382,6 +382,12 @@ export function model3d(body, config = {}) {
 
 /** The colour of the seats a card asks for, if any. */
 const interior3d = (config = {}) => (INTERIORS_3D.includes(config.interior_3d) ? config.interior_3d : undefined);
+
+/**
+ * How the car is shown for a style: "auto" (the default) is the still 3D picture.
+ * Tesla's pictures are loaded only by "studio", that is only when somebody asks for them.
+ */
+export const styleMode = (style) => (style === "drawing" || style === "studio" ? style : "solid");
 
 const BASE_3D = new URL("3d/", import.meta.url).href;
 // The version HA gives the card (with the fingerprint of the card and of the 3D module):
@@ -1210,11 +1216,8 @@ class TeslaDashboardCard extends HTMLElement {
       this._count = vehicles.length;
       const picked = pickVehicle(vehicles, this._config.vehicle);
       this._vehicle = picked ? cardVehicle(picked, this._config) : null;
-      // style: "studio" (Tesla's configurator pictures), "3d" or "drawing";
-      // "auto" (the default) is studio. The card config wins over the choice made in
-      // the integration options of the car.
-      const style = this._config.style || (this._vehicle && this._vehicle.style) || "auto";
-      this._mode = style === "drawing" ? "drawing" : style === "3d" ? "solid" : "studio";
+      // The card config wins over the choice made in the integration options of the car.
+      this._mode = styleMode(this._config.style || (this._vehicle && this._vehicle.style));
     } catch (err) {
       this._error = String(err && err.message ? err.message : err);
       this._vehicle = null;
@@ -1947,7 +1950,7 @@ const EDITOR_TEXT = {
     asOptions: "Come nelle opzioni dell'auto",
     asCar: "Come impostata per l'auto",
     asEachCar: "Come impostata per ogni auto",
-    auto: "Automatico (studio)",
+    auto: "Automatico (3D)",
     studio: "Studio (immagini del configuratore Tesla)",
     drawing: "Disegno",
     solid: "3D",
@@ -1961,7 +1964,7 @@ const EDITOR_TEXT = {
     interiorBlack: "Neri",
     interiorWhite: "Bianchi",
     interactive_3d: "3D interattivo (l'auto si gira col dito)",
-    interactiveHelp: "Usa la scheda grafica mentre la tocchi: meglio su un dispositivo recente.",
+    interactiveHelp: "Spento di norma: usa la scheda grafica mentre tocchi l'auto e può essere pesante sui dispositivi meno recenti.",
     sameSource: "Stessa sorgente dei dati",
     roles: {
       lock: "Serratura",
@@ -2037,7 +2040,7 @@ const EDITOR_TEXT = {
     asOptions: "As in the car options",
     asCar: "As set for the car",
     asEachCar: "As set for each car",
-    auto: "Automatic (studio)",
+    auto: "Automatic (3D)",
     studio: "Studio (Tesla configurator pictures)",
     drawing: "Drawing",
     solid: "3D",
@@ -2051,7 +2054,7 @@ const EDITOR_TEXT = {
     interiorBlack: "Black",
     interiorWhite: "White",
     interactive_3d: "Interactive 3D (turn the car with a finger)",
-    interactiveHelp: "Uses the graphics card while you touch it: best on a recent device.",
+    interactiveHelp: "Off by default: it uses the graphics card while you touch the car and can be heavy on older devices.",
     sameSource: "Same source as the data",
     roles: {
       lock: "Lock",
@@ -2121,9 +2124,9 @@ function solidFields(T, option) {
 
 /** Drop the 3D options a config does not need. */
 function cleanSolid(cfg) {
-  if (cfg.model_3d === "auto" || cfg.style !== "3d") delete cfg.model_3d;
-  if (!INTERIORS_3D.includes(cfg.interior_3d) || cfg.style !== "3d") delete cfg.interior_3d;
-  if (!cfg.interactive_3d || cfg.style !== "3d") delete cfg.interactive_3d;
+  if (cfg.model_3d === "auto" || styleMode(cfg.style) !== "solid") delete cfg.model_3d;
+  if (!INTERIORS_3D.includes(cfg.interior_3d) || styleMode(cfg.style) !== "solid") delete cfg.interior_3d;
+  if (!cfg.interactive_3d || styleMode(cfg.style) !== "solid") delete cfg.interactive_3d;
 }
 
 /** The buttons as the card editor shows them: every role with its entity and options. */
@@ -2226,7 +2229,7 @@ class TeslaDashboardCardEditor extends HTMLElement {
       },
       { name: "name", selector: { text: {} } },
       styleField(T, option, this._config.style),
-      ...(this._config.style === "3d" ? solidFields(T, option) : []),
+      ...(styleMode(this._config.style) === "solid" ? solidFields(T, option) : []),
       {
         name: "view",
         selector: {
@@ -2540,7 +2543,7 @@ class TeslaViewEditor extends HTMLElement {
         },
       },
       styleField(T, option, cfg.style),
-      ...(cfg.style === "3d" ? solidFields(T, option) : []),
+      ...(styleMode(cfg.style) === "solid" ? solidFields(T, option) : []),
       ...(nested
         ? []
         : [
@@ -2703,7 +2706,7 @@ class TeslaSectionEditor extends TeslaDashboardCardEditor {
         selector: { select: { mode: "dropdown", options: (this._vehicles || []).map((x) => option(x.entry_id, x.name)) } },
       },
       styleField(T, option, this._config.style),
-      ...(this._config.style === "3d" ? solidFields(T, option) : []),
+      ...(styleMode(this._config.style) === "solid" ? solidFields(T, option) : []),
       {
         name: "parts",
         selector: {

@@ -32,10 +32,10 @@ MAX_TRACK_DAYS = 3650
 COLORS = ("white", "black", "silver", "grey", "blue", "red")
 DEFAULT_COLOR = "white"
 
-# How the card draws the car: "auto" is Tesla's configurator picture (drawn
-# when it cannot be loaded), "3d" pictures drawn from 3D models (drawn too when
-# the browser cannot do 3D), "drawing" always draws it. The drawing is no longer
-# offered, but entries that chose it keep it.
+# How the card shows the car: "auto" and "3d" are pictures made from 3D models
+# (the drawing when the browser cannot do 3D), "studio" is Tesla's configurator
+# picture (the drawing when it cannot be loaded), "drawing" always draws it. The
+# drawing is no longer offered, but entries that chose it keep it.
 STYLES = ("auto", "studio", "3d", "drawing")
 STYLE_CHOICES = ("auto", "studio", "3d")
 DEFAULT_STYLE = "auto"

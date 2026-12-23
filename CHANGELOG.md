@@ -3,6 +3,16 @@
 All notable changes to Tesla Dashboard. Release notes in Italian and English are on the
 [releases page](https://github.com/giannisigalotti/ha-tesla-dashboard/releases).
 
+## 0.8.1 - 2026-12-23
+
+- **3D style**: the charging cable now reaches the car. The plug sits on the bodywork, at
+  the charge port, instead of hanging in the air beside it.
+- **The 3D style is now the default**: *Automatic* shows the still 3D picture. Tesla's
+  configurator pictures are loaded only with the *Studio* style. Cars and cards left on
+  *Automatic* change look with this update: choose *Studio* to have the pictures back.
+- *Interactive 3D* stays off by default, because it can be heavy on older devices. Its
+  switch and the other 3D options now show in the editor with *Automatic* too.
+
 ## 0.8.0 - 2026-12-22
 
 - **3D style**: the car drawn by the browser from a 3D model (Model 3 2024+, Model 3

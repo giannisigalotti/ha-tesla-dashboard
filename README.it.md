@@ -90,12 +90,12 @@ clima o aperture.
 
 | Stile | Cosa mostra |
 |---|---|
-| Automatico / Studio | L'auto del configuratore Tesla, caricata dal tuo browser al momento (non viene copiata né salvata); se non arriva, il disegno. |
-| 3D | L'auto disegnata dal tuo browser da un modello 3D incluso nell'integrazione (Model 3 2024+, Model 3 2017–2023, Model Y 2020–2024; colore a scelta; frunk e bagagliaio aperti diventano arancioni; col cavo collegato accanto all'auto compaiono la colonnina e il cavo). Il browser fa un'immagine ferma una volta sola e la tiene, quindi poi non consuma nulla. Con l'opzione *3D interattivo* puoi girare attorno all'auto della vista principale e di Ricarica col dito o col mouse (disegna solo mentre la tocchi). Se il browser non sa fare il 3D, compare il disegno. |
+| Automatico / 3D (predefinito) | L'auto disegnata dal tuo browser da un modello 3D incluso nell'integrazione (Model 3 2024+, Model 3 2017–2023, Model Y 2020–2024; colore a scelta; frunk e bagagliaio aperti diventano arancioni; col cavo collegato accanto all'auto compaiono la colonnina e il cavo). Il browser fa un'immagine ferma una volta sola e la tiene, quindi poi non consuma nulla. Con l'opzione *3D interattivo* puoi girare attorno all'auto della vista principale e di Ricarica col dito o col mouse (disegna solo mentre la tocchi); è spenta di norma perché può essere pesante sui dispositivi meno recenti. Se il browser non sa fare il 3D, compare il disegno. |
+| Studio | L'auto del configuratore Tesla, caricata dal tuo browser al momento (non viene copiata né salvata); se non arriva, il disegno. |
 | Disegno | Auto disegnate da questa integrazione (Model 3 e Model Y, colore a scelta, frunk e bagagliaio che si aprono, cavo di ricarica animato). Non è più nei menu: è quello che la card mostra quando gli altri stili non si possono mostrare; card e auto che lo usano già lo tengono. |
 
 Le immagini dello stile Studio provengono dal sito Tesla e restano soggette alle sue
-condizioni: se preferisci non caricarle, usa lo stile 3D.
+condizioni: si caricano solo se scegli questo stile.
 
 ## La card
 
@@ -113,7 +113,7 @@ vista dall'alto). Opzioni dell'editor grafico:
 | `style` | `auto`, `studio`, `3d` o `drawing` (se manca, vale quello scelto nelle opzioni dell'auto) |
 | `model_3d` | Modello 3D: `model3_highland`, `model3_classic` o `modely_classic` (se manca, quello del disegno dell'auto) |
 | `interior_3d` | Colore degli interni nel 3D: `black` (neri) o `white` (bianchi); se manca, quello del modello |
-| `interactive_3d` | `true`: si gira attorno all'auto della vista principale |
+| `interactive_3d` | `true`: si gira attorno all'auto della vista principale e di Ricarica (spento di norma) |
 | `view` | `charge`, `controls` o `climate`: la card mostra solo quella vista |
 | `source` | Integrazione da cui leggere i dati, se la stessa auto è vista da più integrazioni (Fleet, Tesla Custom...; riconosciuta dal VIN). Senza, quella scelta per l'auto (vedi *Cambiare la fonte dei dati*) |
 | `commands` | Integrazione da cui prendere i comandi, anche l'ESPHome collegato all'auto |

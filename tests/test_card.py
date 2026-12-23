@@ -188,6 +188,7 @@ console.log(JSON.stringify({
   chosen: m.model3d("model_y", { model_3d: "model3_classic" }),
   unknown: m.model3d("model_3", { model_3d: "cybertruck" }),
   interiors: m.INTERIORS_3D,
+  modes: [undefined, "auto", "3d", "studio", "drawing"].map(m.styleMode),
 }));
 """
 
@@ -214,6 +215,8 @@ def test_style_3d() -> None:
         assert (folder / "models" / file).is_file()
         assert f'"{file}"' in bundle
         assert file in licences
+    # 3D is the default; Tesla's pictures are loaded only when asked for.
+    assert data["modes"] == ["solid", "solid", "solid", "studio", "drawing"]
     # The seat colours of the card are those the 3D module knows.
     assert data["interiors"] == ["black", "white"]
     assert "black:" in bundle and "white:" in bundle

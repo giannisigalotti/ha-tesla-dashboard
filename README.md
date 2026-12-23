@@ -75,17 +75,18 @@ does not replace the other integrations: it has no lock, climate or openings.
 
 ### Styles
 
-- **Automatic / Studio**: the car from Tesla's configurator, loaded by your browser on
-  the fly (nothing is copied or stored); drawn when it cannot be loaded. These pictures
-  come from Tesla's website and stay subject to its terms: use the 3D style if you
-  prefer not to load them.
-- **3D**: the car drawn by your browser from a 3D model shipped with the integration
+- **Automatic / 3D** (the default): the car drawn by your browser from a 3D model shipped with the integration
   (Model 3 2024+, Model 3 2017–2023, Model Y 2020–2024; any colour; an open frunk or
   trunk turns orange; with the cable plugged in, a charging post and its cable stand
   beside the car). The browser draws a still picture once and keeps it, so it costs
-  nothing afterwards. The option *Interactive 3D* lets you walk around the car of the
-  main and charge views with a finger or the mouse (it draws only while you touch it). Where the browser cannot do 3D, the
-  card shows the drawing instead.
+  nothing afterwards. The option *Interactive 3D* (`interactive_3d: true`) lets you walk
+  around the car of the main and charge views with a finger or the mouse. It is off by
+  default because it can be heavy on older devices, although it draws only while you
+  touch it. Where the browser cannot do 3D, the card shows the drawing instead.
+- **Studio**: the car from Tesla's configurator, loaded by your browser on the fly
+  (nothing is copied or stored); drawn when it cannot be loaded. These pictures come from
+  Tesla's website and stay subject to its terms: they are loaded only if you choose this
+  style.
 - **Drawing**: cars drawn by this integration (Model 3 and Model Y, any colour, frunk
   and trunk that open, animated charging cable). No longer offered in the menus, it is
   what the card shows when the other styles cannot be shown; cards and cars that already
@@ -102,7 +103,7 @@ Four views (main, charge, controls, climate with the heated seats on the car see
 above). Options of the visual editor: `vehicle`, `name`, `style` (`auto`, `studio`, `3d`,
 `drawing`), `model_3d` (`model3_highland`, `model3_classic` or `modely_classic`; without it,
 the one of the car's body), `interior_3d` (`black` or `white` seats; without it, those of
-the model), `interactive_3d` (`true` to walk around the car), `view` (`charge`, `controls` or `climate` to pin the card to one view),
+the model), `interactive_3d` (`true` to walk around the car; off by default), `view` (`charge`, `controls` or `climate` to pin the card to one view),
 `source` (the integration the data is read from when several see the same car; without
 it, the one chosen for the car, see *Changing the data source*),
 `commands` (source integration of the commands, ESPHome included; the same car seen by two integrations is
