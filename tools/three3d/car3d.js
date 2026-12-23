@@ -32,7 +32,7 @@ const PAINTS = { white: 0xe4e6e9, black: 0x08090b, silver: 0x8e9197, grey: 0x3f4
 const SPOTS = {
   frunk: [0.86, 0.78, 0.5],
   trunk: [0.07, 0.86, 0.5],
-  port: [0.06, 0.62, 0.0],
+  port: [0.1, 0.62, 0.0], // z: see onBody()
   seat_heater_front_left: [0.5, 0.55, 0.3],
   seat_heater_front_right: [0.5, 0.55, 0.7],
   seat_heater_rear_left: [0.3, 0.55, 0.27],
@@ -98,6 +98,16 @@ function shadow(size) {
 }
 
 /**
+ * The point of the left flank at the x and y of a spot. The box of a car is as wide as
+ * its mirrors, so its side is well outside of the body at the rear.
+ */
+function onBody(car, box, point) {
+  const from = new THREE.Vector3(point.x, point.y, box.min.z - 1);
+  const hit = new THREE.Raycaster(from, new THREE.Vector3(0, 0, 1)).intersectObject(car, true)[0];
+  return hit && hit.point.z < (box.min.z + box.max.z) / 2 ? hit.point : point;
+}
+
+/**
  * A charging post at the rear left of the car and a cable from it to the charge port.
  * Its light is green while charging, blue when the cable is only plugged in.
  */
@@ -120,7 +130,7 @@ function charger(box, size, port) {
   foot.position.set(base.x, 0.015 * k, base.z);
   // The cable leaves the post, lies on the floor and rises to the port.
   const out = new THREE.Vector3(base.x, 0.95 * k, base.z + 0.1 * k);
-  const plug = port.clone().add(new THREE.Vector3(0, 0, -0.06 * k));
+  const plug = port.clone().add(new THREE.Vector3(0, 0, -0.01 * k));
   const curve = new THREE.CatmullRomCurve3([
     out,
     new THREE.Vector3(base.x + 0.05 * k, 0.35 * k, base.z + 0.18 * k),
@@ -203,12 +213,14 @@ async function buildCar(base, model, color, version, interior) {
     o.material = m;
   });
   const frac = ([x, y, z]) => new THREE.Vector3(box.min.x + x * size.x, box.min.y + y * size.y, box.min.z + z * size.z);
-  const post = charger(box, size, frac(SPOTS.port));
+  const port = onBody(car, box, frac(SPOTS.port));
+  const spots = { ...SPOTS, port: [SPOTS.port[0], SPOTS.port[1], (port.z - box.min.z) / size.z] };
+  const post = charger(box, size, port);
   // The shadow and the post sit beside the car, not in it: the origin of a model can be
   // far from the middle of its body.
   const root = new THREE.Group();
   root.add(car, shadow(size), post.group);
-  return { car: root, size, open, frac, post };
+  return { car: root, size, open, frac, spots, post };
 }
 
 /** Camera of a view: "side" (three quarters from the front, car facing left) or "top" (nose to the left). */
@@ -240,10 +252,10 @@ function scene(car) {
   return s;
 }
 
-function project(cam, frac) {
+function project(cam, { frac, spots }) {
   cam.updateMatrixWorld();
   return Object.fromEntries(
-    Object.entries(SPOTS).map(([k, p]) => {
+    Object.entries(spots).map(([k, p]) => {
       const v = frac(p).project(cam);
       return [k, [+((v.x + 1) * 50).toFixed(1), +((1 - v.y) * 50).toFixed(1)]];
     }),
@@ -279,7 +291,7 @@ export async function render({ base, version, model, color, interior, view = "si
   renderer.render(scene(built.car), cam);
   const blob = await new Promise((done) => renderer.domElement.toBlob(done, "image/png"));
   if (!blob) throw new Error("No picture");
-  return { url: URL.createObjectURL(blob), spots: project(cam, built.frac) };
+  return { url: URL.createObjectURL(blob), spots: project(cam, built) };
 }
 
 /**
@@ -323,7 +335,7 @@ export async function mount(el, { base, version, model, color, interior, frunk =
     cam.position.copy(target).add(new THREE.Vector3().setFromSpherical(p));
     cam.lookAt(target);
     renderer.render(s, cam);
-    onMove(Math.abs(theta - homeTheta) < 0.01 && Math.abs(phi - homePhi) < 0.01 ? project(cam, built.frac) : null);
+    onMove(Math.abs(theta - homeTheta) < 0.01 && Math.abs(phi - homePhi) < 0.01 ? project(cam, built) : null);
   };
   const request = () => {
     if (!frame) frame = requestAnimationFrame(() => {
