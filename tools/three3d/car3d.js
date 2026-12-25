@@ -97,6 +97,163 @@ function shadow(size) {
   return m;
 }
 
+// The light comes low from one side (seen from the middle of the car).
+const SUN = new THREE.Vector3(5, 4.2, -2.6);
+
+/**
+ * A polished floor for the views from the side: it mirrors the car, fading and blurring
+ * away from the tyres, and takes a long soft shadow and a glow from the slanting light.
+ * Everything else of it is transparent, so the card shows through.
+ * draw(renderer, scene, cam, target) draws a picture of the scene with its floor.
+ */
+function floor(size, hidden) {
+  const L = size.x;
+  const target = (type) => new THREE.WebGLRenderTarget(4, 4, { type });
+  const mirror = target(THREE.HalfFloatType);
+  mirror.depthTexture = new THREE.DepthTexture(4, 4, THREE.UnsignedIntType);
+  const cast = target(THREE.UnsignedByteType);
+  cast.setSize(512, 512);
+  const flat = new THREE.MeshBasicMaterial({ color: 0xffffff });
+  const lamp = new THREE.OrthographicCamera(-L * 0.75, L * 0.75, L * 0.75, -L * 0.75, 0.01 * L, 6 * L);
+  lamp.position.copy(SUN).setLength(3 * L);
+  lamp.lookAt(0, 0, 0);
+  lamp.updateMatrixWorld();
+  const uniforms = {
+    tMirror: { value: mirror.texture },
+    tDepth: { value: mirror.depthTexture },
+    tCast: { value: cast.texture },
+    mirrorVP: { value: new THREE.Matrix4() },
+    mirrorInv: { value: new THREE.Matrix4() },
+    lampVP: { value: new THREE.Matrix4().multiplyMatrices(lamp.projectionMatrix, lamp.matrixWorldInverse) },
+    eye: { value: new THREE.Vector3() },
+    res: { value: new THREE.Vector2(1, 1) },
+    carL: { value: L },
+    carH: { value: size.y },
+    sun: { value: new THREE.Vector2(SUN.x, SUN.z).normalize() },
+  };
+  const material = new THREE.ShaderMaterial({
+    uniforms,
+    transparent: true,
+    depthWrite: false,
+    premultipliedAlpha: true,
+    vertexShader: `
+      varying vec3 vW;
+      void main() {
+        vW = (modelMatrix * vec4(position, 1.)).xyz;
+        gl_Position = projectionMatrix * viewMatrix * vec4(vW, 1.);
+      }`,
+    fragmentShader: `
+      uniform sampler2D tMirror, tDepth, tCast;
+      uniform mat4 mirrorVP, mirrorInv, lampVP;
+      uniform vec3 eye;
+      uniform vec2 res, sun;
+      uniform float carL, carH;
+      varying vec3 vW;
+      // Height over the floor of what the mirror shows at a point.
+      float height(vec2 uv) {
+        vec4 p = mirrorInv * vec4(vec3(uv, texture2D(tDepth, uv).r) * 2. - 1., 1.);
+        return max(0., p.y / p.w);
+      }
+      void main() {
+        float turn = fract(sin(dot(gl_FragCoord.xy, vec2(12.9898, 78.233))) * 43758.5453) * 6.2832;
+        vec4 m = mirrorVP * vec4(vW, 1.);
+        vec2 uv = m.xy / m.w * .5 + .5;
+        // The higher the part, the softer its reflection.
+        float blur = .002;
+        if (texture2D(tMirror, uv).a > .01) blur += .014 * min(1., height(uv) / carH);
+        else blur += .006;
+        vec4 ref = vec4(0.);
+        for (int i = 0; i < 24; i++) {
+          float r = sqrt((float(i) + .5) / 24.);
+          float a = float(i) * 2.39996 + turn;
+          vec2 q = uv + r * blur * vec2(cos(a), sin(a) * res.x / res.y);
+          vec4 c = texture2D(tMirror, q);
+          ref += c.a > .01 ? c * pow(1. - clamp(height(q) / (carH * .95), 0., 1.), 1.6) : vec4(0.);
+        }
+        ref /= 24.;
+        // A floor mirrors more when it is seen from low down.
+        float low = 1. - normalize(eye - vW).y;
+        ref *= mix(.12, .95, low) * smoothstep(0., .1, gl_FragCoord.y / res.y);
+
+        vec2 l = (lampVP * vec4(vW, 1.)).xy * .5 + .5;
+        float shade = 0.;
+        for (int i = 0; i < 24; i++) {
+          float r = sqrt((float(i) + .5) / 24.);
+          float a = float(i) * 2.39996 + turn;
+          shade += texture2D(tCast, l + r * .035 * vec2(cos(a), sin(a))).a;
+        }
+        float edge = smoothstep(1.15, .5, length(vW.xz) / carL);
+        shade *= .42 / 24. * edge;
+        // The glow of the light on the floor, on the side it comes from.
+        vec2 g = (vW.xz - sun * carL * .42) / carL;
+        float along = dot(g, sun), across = dot(g, vec2(-sun.y, sun.x));
+        float glow = .17 * exp(-(along * along * 5. + across * across * 7.)) * (1. - shade * 1.6) * edge;
+        // No hard end at the sides of the picture.
+        vec2 at = gl_FragCoord.xy / res;
+        float frame = smoothstep(0., .3, at.y) * smoothstep(0., .15, at.x) * smoothstep(1., .85, at.x);
+        glow *= frame;
+        shade *= frame;
+
+        vec3 light = ref.a > 0. ? ref.rgb / ref.a : vec3(0.);
+        light = linearToOutputTexel(vec4(toneMapping(light), 1.)).rgb;
+        vec4 ground = vec4(vec3(glow), glow + shade * (1. - glow));
+        gl_FragColor = vec4(light * ref.a, ref.a) + ground * (1. - ref.a);
+      }`,
+  });
+  const plane = new THREE.Mesh(new THREE.PlaneGeometry(L * 2.6, L * 2.6), material);
+  plane.rotation.x = -Math.PI / 2;
+  plane.position.y = 0.002;
+  plane.renderOrder = -1;
+  plane.visible = false;
+  const off = [plane, ...hidden];
+  const under = new THREE.PerspectiveCamera();
+  const px = new THREE.Vector2();
+  let dirty = true;
+  return {
+    plane,
+    changed() {
+      dirty = true;
+    },
+    draw(renderer, scene, cam, target) {
+      const shown = off.map((o) => o.visible);
+      off.forEach((o) => (o.visible = false));
+      renderer.setClearColor(0x000000, 0);
+      if (dirty) {
+        scene.overrideMaterial = flat;
+        renderer.setRenderTarget(cast);
+        renderer.render(scene, lamp);
+        scene.overrideMaterial = null;
+        dirty = false;
+      }
+      renderer.getDrawingBufferSize(px);
+      mirror.setSize(px.x, px.y);
+      // The same camera, as far under the floor as it is over it.
+      under.copy(cam);
+      under.position.y *= -1;
+      under.lookAt(target.x, -target.y, target.z);
+      under.updateMatrixWorld();
+      renderer.setRenderTarget(mirror);
+      renderer.render(scene, under);
+      renderer.setRenderTarget(null);
+      uniforms.mirrorVP.value.multiplyMatrices(under.projectionMatrix, under.matrixWorldInverse);
+      uniforms.mirrorInv.value.copy(uniforms.mirrorVP.value).invert();
+      uniforms.eye.value.copy(cam.position);
+      uniforms.res.value.copy(px);
+      off.forEach((o, i) => (o.visible = shown[i]));
+      plane.visible = true;
+      renderer.render(scene, cam);
+    },
+    dispose() {
+      mirror.depthTexture.dispose();
+      mirror.dispose();
+      cast.dispose();
+      flat.dispose();
+      material.dispose();
+      plane.geometry.dispose();
+    },
+  };
+}
+
 /**
  * The point of the left flank at the x and y of a spot. The box of a car is as wide as
  * its mirrors, so its side is well outside of the body at the rear.
@@ -219,8 +376,10 @@ async function buildCar(base, model, color, version, interior) {
   // The shadow and the post sit beside the car, not in it: the origin of a model can be
   // far from the middle of its body.
   const root = new THREE.Group();
-  root.add(car, shadow(size), post.group);
-  return { car: root, size, open, frac, spots, post };
+  const contact = shadow(size);
+  const ground = floor(size, [contact]);
+  root.add(car, contact, post.group, ground.plane);
+  return { car: root, size, open, frac, spots, post, ground };
 }
 
 /** Camera of a view: "side" (three quarters from the front, car facing left) or "top" (nose to the left). */
@@ -235,10 +394,11 @@ function camera(view, size, aspect, zoom = 1) {
   }
   const cam = new THREE.PerspectiveCamera(24, aspect, L * 0.05, L * 10);
   const target = new THREE.Vector3(0, size.y * 0.32, 0);
-  // Three quarters from the front: 36 degrees off the nose, a little from above.
-  const r = (L * 1.43) / zoom;
-  const a = (36 * Math.PI) / 180;
-  cam.position.set(r * Math.cos(a), (L * 0.27) / zoom, -r * Math.sin(a));
+  // Three quarters from the front: 45 degrees off the nose, seen from 22 degrees above.
+  const r = (L * 1.7) / zoom;
+  const a = (45 * Math.PI) / 180;
+  const e = (22 * Math.PI) / 180;
+  cam.position.set(r * Math.cos(e) * Math.cos(a), target.y + r * Math.sin(e), -r * Math.cos(e) * Math.sin(a));
   cam.lookAt(target);
   return { cam, target };
 }
@@ -247,7 +407,7 @@ function scene(car) {
   const s = new THREE.Scene();
   s.environment = setup().env;
   const sun = new THREE.DirectionalLight(0xffffff, 1.4);
-  sun.position.set(4, 6, -3);
+  sun.position.copy(SUN);
   s.add(sun, car);
   return s;
 }
@@ -284,12 +444,14 @@ export async function render({ base, version, model, color, interior, view = "si
   built.open.trunk.value = trunk ? 1 : 0;
   // The post is only seen from the side: from above it would hide the car's flank.
   built.post.set(view !== "top" && plugged, view !== "top" && charging);
-  const { cam } = camera(view, built.size, width / height);
+  const { cam, target } = camera(view, built.size, width / height);
   renderer.setPixelRatio(1);
   renderer.setSize(width, height, false);
   renderer.setClearColor(0x000000, 0);
-  renderer.render(scene(built.car), cam);
+  if (view === "top") renderer.render(scene(built.car), cam);
+  else built.ground.draw(renderer, scene(built.car), cam, target);
   const blob = await new Promise((done) => renderer.domElement.toBlob(done, "image/png"));
+  built.ground.dispose();
   if (!blob) throw new Error("No picture");
   return { url: URL.createObjectURL(blob), spots: project(cam, built) };
 }
@@ -334,7 +496,7 @@ export async function mount(el, { base, version, model, color, interior, frunk =
     const p = new THREE.Spherical(sph.radius * (1 + 1.5 * up), phi, theta);
     cam.position.copy(target).add(new THREE.Vector3().setFromSpherical(p));
     cam.lookAt(target);
-    renderer.render(s, cam);
+    built.ground.draw(renderer, s, cam, target);
     onMove(Math.abs(theta - homeTheta) < 0.01 && Math.abs(phi - homePhi) < 0.01 ? project(cam, built) : null);
   };
   const request = () => {
@@ -403,6 +565,7 @@ export async function mount(el, { base, version, model, color, interior, frunk =
       built.open.frunk.value = f ? 1 : 0;
       built.open.trunk.value = t ? 1 : 0;
       built.post.set(p, c);
+      built.ground.changed();
       request();
     },
     dispose() {
@@ -410,6 +573,7 @@ export async function mount(el, { base, version, model, color, interior, frunk =
       if (frame) cancelAnimationFrame(frame);
       resize.disconnect();
       canvas.remove();
+      built.ground.dispose();
       renderer.dispose();
       renderer.forceContextLoss();
     },

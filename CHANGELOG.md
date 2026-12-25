@@ -3,6 +3,14 @@
 All notable changes to Tesla Dashboard. Release notes in Italian and English are on the
 [releases page](https://github.com/giannisigalotti/ha-tesla-dashboard/releases).
 
+## 0.8.2 - 2026-12-25
+
+- **3D style**: the car stands on a glossy floor that reflects it, with a slanting light
+  that casts its shadow to one side.
+- **3D style**: the main and charge views now show the car from a little higher, turned
+  45 degrees.
+- The label of an open trunk is no longer cut off at the top of the picture.
+
 ## 0.8.1 - 2026-12-23
 
 - **3D style**: the charging cable now reaches the car. The plug sits on the bodywork, at

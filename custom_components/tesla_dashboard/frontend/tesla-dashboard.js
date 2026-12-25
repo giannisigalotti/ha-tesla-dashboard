@@ -19,7 +19,7 @@
  * used when the other two cannot be shown).
  */
 
-const VERSION = "0.8.1";
+const VERSION = "0.8.2";
 
 // --- Texts -------------------------------------------------------------------
 
@@ -1039,6 +1039,8 @@ const STUDIO_CSS = `
   .st .bat.charging .fill { background-image: linear-gradient(90deg, transparent 0, rgba(255,255,255,.6) 50%, transparent 100%) !important;
     background-size: 40px 100%; background-repeat: no-repeat; animation: td-shine 1.8s linear infinite; }
   .st .car { position: relative; aspect-ratio: 2 / 1; margin: 0 -18px; overflow: hidden; }
+  /* The name of an open trunk may rise over the 3D picture. */
+  .st .car:has(> .r3d) { overflow: visible; }
   .st .car .pic { width: 100%; height: 100%; object-fit: cover; display: block; animation: td-in .9s cubic-bezier(.2,.8,.2,1); }
   @keyframes td-in { from { opacity: 0; translate: 6% 0; } }
   .st .car .car3d { position: absolute; inset: 0; width: 100%; height: 100%; animation: td-in .9s cubic-bezier(.2,.8,.2,1); }
