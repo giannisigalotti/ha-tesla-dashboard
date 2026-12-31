@@ -114,6 +114,12 @@ def connect_fleet(
     return request
 
 
+@pytest.fixture
+def library_with_numbers(monkeypatch: pytest.MonkeyPatch) -> None:
+    """Make the library of Tesla Fleet, of any version, look older than version 2."""
+    monkeypatch.delattr("tesla_fleet_api.const.NavigationOrder", raising=False)
+
+
 @pytest.mark.parametrize(("mode", "order"), [("next_stop", 2), ("last_stop", 3)])
 async def test_tesla_fleet_stop(
     hass: HomeAssistant, sources: Sources, mode: str, order: int
@@ -132,6 +138,7 @@ async def test_tesla_fleet_stop(
     assert not calls
 
 
+@pytest.mark.usefixtures("library_with_numbers")
 @pytest.mark.parametrize(("mode", "order"), [("next_stop", 1), ("last_stop", 2)])
 async def test_tesla_fleet_signed_stop(
     hass: HomeAssistant, sources: Sources, mode: str, order: int
@@ -193,6 +200,7 @@ async def test_tesla_fleet_stop_refused(hass: HomeAssistant, sources: Sources) -
     assert not calls
 
 
+@pytest.mark.usefixtures("library_with_numbers")
 @pytest.mark.parametrize("missing", ["signing", "vin", "api"])
 async def test_tesla_fleet_changed(
     hass: HomeAssistant, sources: Sources, missing: str
