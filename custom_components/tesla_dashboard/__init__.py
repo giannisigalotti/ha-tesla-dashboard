@@ -14,7 +14,7 @@ from homeassistant.helpers import config_validation as cv
 from homeassistant.helpers.typing import ConfigType
 from homeassistant.loader import async_get_integration
 
-from . import websocket
+from . import navigate, websocket
 from .const import (
     CONF_ESPHOME_DEVICE,
     CONF_IDENTIFIER,
@@ -42,8 +42,9 @@ CONFIG_SCHEMA = cv.config_entry_only_config_schema(DOMAIN)
 
 
 async def async_setup(hass: HomeAssistant, config: ConfigType) -> bool:
-    """Register the WebSocket API and the dashboard card."""
+    """Register the WebSocket API, the action and the dashboard card."""
     websocket.async_register(hass)
+    navigate.async_register(hass)
     integration = await async_get_integration(hass, DOMAIN)
     path = Path(__file__).parent / "frontend" / FRONTEND_FILE
     await hass.http.async_register_static_paths(

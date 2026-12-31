@@ -207,6 +207,26 @@ poi appoggia la key card in auto. Nella card imposta `commands` (*Comandi da* ne
 su quell'integrazione; Tesla Custom può restare per i dati. Un'entità di Tesla Custom
 indicata in `buttons` vince su `commands`.
 
+### Inviare una destinazione all'auto
+
+L'azione `tesla_dashboard.navigate` invia un luogo al navigatore dell'auto:
+
+```yaml
+action: tesla_dashboard.navigate
+data:
+  device_id: <l'auto>
+  latitude: 45.4642
+  longitude: 9.19
+  mode: next_stop
+```
+
+`mode` dice cosa fare del viaggio già impostato: `replace` lo sostituisce (predefinito),
+`next_stop` aggiunge il luogo come prossima tappa, `last_stop` come ultima.
+**Tessie** può solo sostituire il viaggio. Funziona con **Tesla Fleet** (da Home Assistant
+2026.11), **Teslemetry** e **Tessie** e può svegliare l'auto. Se l'auto è in più
+integrazioni si usa quella scelta, oppure un'altra se quella non è attiva o non può farlo.
+Un comando non riuscito non viene inviato di nuovo.
+
 ## Dashboard e sections
 
 La strategy `custom:tesla-dashboard` crea da sola la dashboard, una section per auto

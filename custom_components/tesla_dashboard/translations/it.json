@@ -92,11 +92,57 @@
         "3d": "3D",
         "drawing": "Disegno"
       }
+    },
+    "navigate_mode": {
+      "options": {
+        "replace": "Sostituisci il viaggio",
+        "next_stop": "Aggiungi come prossima tappa",
+        "last_stop": "Aggiungi come ultima tappa"
+      }
     }
   },
   "exceptions": {
     "vehicle_not_found": {
       "message": "Auto non trovata nell'integrazione {source}."
+    },
+    "not_a_car": {
+      "message": "Questo dispositivo non è un'auto di un'integrazione Tesla supportata."
+    },
+    "cannot_navigate": {
+      "message": "Nessuna integrazione attiva può inviare una destinazione a {name}. Serve Tesla Fleet (da Home Assistant 2026.11), Teslemetry o Tessie."
+    },
+    "only_replaces": {
+      "message": "Tessie può solo sostituire il viaggio di {name}, non aggiungere una tappa."
+    },
+    "commands_not_allowed": {
+      "message": "Tesla Fleet non ha il permesso di inviare comandi all'auto."
+    },
+    "fleet_changed": {
+      "message": "Con questa versione di Tesla Fleet in Home Assistant non si può aggiungere una tappa. Si può ancora sostituire la destinazione."
+    }
+  },
+  "services": {
+    "navigate": {
+      "name": "Invia una destinazione all'auto",
+      "description": "Invia un luogo al navigatore dell'auto, tramite Tesla Fleet, Teslemetry o Tessie. Può svegliare l'auto.",
+      "fields": {
+        "device_id": {
+          "name": "Auto",
+          "description": "L'auto, in una delle sue integrazioni Tesla."
+        },
+        "latitude": {
+          "name": "Latitudine",
+          "description": "Latitudine della destinazione."
+        },
+        "longitude": {
+          "name": "Longitudine",
+          "description": "Longitudine della destinazione."
+        },
+        "mode": {
+          "name": "Viaggio in corso",
+          "description": "Cosa fare del viaggio già impostato nell'auto. Tessie può solo sostituirlo."
+        }
+      }
     }
   }
 }

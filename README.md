@@ -191,6 +191,25 @@ then tap the key card in the car. In the card set `commands` (*Commands from* in
 editor) to that integration; you can keep Tesla Custom for the data. An entity of Tesla
 Custom set in `buttons` wins over `commands`.
 
+### Send a destination to the car
+
+The `tesla_dashboard.navigate` action sends a place to the navigation of the car:
+
+```yaml
+action: tesla_dashboard.navigate
+data:
+  device_id: <the car>
+  latitude: 45.4642
+  longitude: 9.19
+  mode: next_stop
+```
+
+`mode` says what to do with the trip already set: `replace` (default), `next_stop` or
+`last_stop`. **Tessie** can only replace the trip. It works with **Tesla Fleet** (from Home
+Assistant 2026.11), **Teslemetry** and **Tessie**, and it can wake the car up. If the car
+is in more than one integration, the one you choose is used, or another one when that is
+not running or cannot do it. A command that fails is not sent again.
+
 ## Dashboard and sections
 
 `custom:tesla-dashboard` builds a whole dashboard, a section per car with title, card and

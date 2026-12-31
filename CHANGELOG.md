@@ -3,6 +3,12 @@
 All notable changes to Tesla Dashboard. Release notes in Italian and English are on the
 [releases page](https://github.com/giannisigalotti/ha-tesla-dashboard/releases).
 
+## 0.9.0 - 2026-12-31
+
+- **New action `tesla_dashboard.navigate`**: sends a destination to the navigation of the
+  car, through Tesla Fleet, Teslemetry or Tessie. It replaces the trip or, except
+  with Tessie, adds a stop. Tesla Fleet needs Home Assistant 2026.11.
+
 ## 0.8.2 - 2026-12-25
 
 - **3D style**: the car stands on a glossy floor that reflects it, with a slanting light

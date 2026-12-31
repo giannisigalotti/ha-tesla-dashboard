@@ -1,0 +1,38 @@
+navigate:
+  fields:
+    device_id:
+      required: true
+      selector:
+        device:
+          filter:
+            - integration: tesla_fleet
+            - integration: teslemetry
+            - integration: tessie
+            - integration: tesla_custom
+    latitude:
+      required: true
+      example: 45.4642
+      selector:
+        number:
+          min: -90
+          max: 90
+          step: any
+          mode: box
+    longitude:
+      required: true
+      example: 9.19
+      selector:
+        number:
+          min: -180
+          max: 180
+          step: any
+          mode: box
+    mode:
+      default: replace
+      selector:
+        select:
+          translation_key: navigate_mode
+          options:
+            - replace
+            - next_stop
+            - last_stop

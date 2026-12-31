@@ -92,11 +92,57 @@
         "3d": "3D",
         "drawing": "Drawing"
       }
+    },
+    "navigate_mode": {
+      "options": {
+        "replace": "Replace the trip",
+        "next_stop": "Add as the next stop",
+        "last_stop": "Add as the last stop"
+      }
     }
   },
   "exceptions": {
     "vehicle_not_found": {
       "message": "Car not found in the {source} integration."
+    },
+    "not_a_car": {
+      "message": "This device is not a car of a supported Tesla integration."
+    },
+    "cannot_navigate": {
+      "message": "No running integration can send a destination to {name}. It needs Tesla Fleet (from Home Assistant 2026.11), Teslemetry or Tessie."
+    },
+    "only_replaces": {
+      "message": "Tessie can only replace the trip of {name}, not add a stop."
+    },
+    "commands_not_allowed": {
+      "message": "Tesla Fleet has no permission to send commands to the car."
+    },
+    "fleet_changed": {
+      "message": "This version of Tesla Fleet in Home Assistant is not supported for adding a stop. The destination can still be replaced."
+    }
+  },
+  "services": {
+    "navigate": {
+      "name": "Send a destination to the car",
+      "description": "Sends a place to the navigation of the car, through Tesla Fleet, Teslemetry or Tessie. It can wake the car up.",
+      "fields": {
+        "device_id": {
+          "name": "Car",
+          "description": "The car, in one of its Tesla integrations."
+        },
+        "latitude": {
+          "name": "Latitude",
+          "description": "Latitude of the destination."
+        },
+        "longitude": {
+          "name": "Longitude",
+          "description": "Longitude of the destination."
+        },
+        "mode": {
+          "name": "Current trip",
+          "description": "What to do with the trip already set in the car. Tessie can only replace it."
+        }
+      }
     }
   }
 }
